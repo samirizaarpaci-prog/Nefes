@@ -1,0 +1,246 @@
+package com.sraatolye.nefes;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Günlük egzersiz hatırlatmaları.
+ * Sayfa, eklenen egzersizlerin bildirim saatlerini ve o günkü tur sayısını buraya gönderir;
+ * telefon her gün o saatte bir alarm kurar. Alarm çalınca, o günün turları bitmemişse bildirim gösterilir.
+ */
+final class Hatirlatici {
+    static final String EYLEM = "com.sraatolye.nefes.HATIRLAT";
+    private static final String KANAL = "gunluk_hatirlatma";
+    private static final String LISTE = "hatirlaticilar";
+    private static final String PLANLI = "planli";
+
+    private Hatirlatici() {
+    }
+
+    static SharedPreferences tercihler(Context c) {
+        return c.getSharedPreferences("nefes", Context.MODE_PRIVATE);
+    }
+
+    /** Sayfadan gelen listeyi saklar, alarmları buna göre kurar ya da siler. */
+    static synchronized void kaydetVePlanla(Context c, String json) {
+        JSONArray liste;
+        try {
+            liste = new JSONArray(json);
+        } catch (JSONException e) {
+            return;
+        }
+        tercihler(c).edit().putString(LISTE, liste.toString()).apply();
+        planla(c, liste);
+    }
+
+    /** Telefon açılınca, uygulama güncellenince ya da saat değişince saklı listeyle alarmları yeniden kurar. */
+    static synchronized void hepsiniPlanla(Context c) {
+        planla(c, liste(c));
+    }
+
+    private static JSONArray liste(Context c) {
+        try {
+            return new JSONArray(tercihler(c).getString(LISTE, "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    private static void planla(Context c, JSONArray liste) {
+        SharedPreferences t = tercihler(c);
+        Set<String> eski = new HashSet<>(t.getStringSet(PLANLI, new HashSet<>()));
+        Set<String> yeni = new HashSet<>();
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        String bugun = gun(0);
+        for (int i = 0; i < liste.length(); i++) {
+            JSONObject h = liste.optJSONObject(i);
+            if (h == null) continue;
+            String id = h.optString("id", "");
+            if (id.isEmpty()) continue;
+            if (h.optBoolean("acik", false)) {
+                alarmKur(c, id, h.optString("saat", "09:00"));
+                yeni.add(id);
+            } else {
+                alarmSil(c, id);
+            }
+            // O günün turları bittiyse ekranda bekleyen hatırlatmayı da kaldır.
+            if (nm != null && bugun.equals(h.optString("tarih", ""))
+                    && h.optInt("tur", 0) >= h.optInt("hedef", 10)) {
+                nm.cancel(bildirimNo(id));
+            }
+        }
+        for (String id : eski) {
+            if (!yeni.contains(id)) alarmSil(c, id);
+        }
+        t.edit().putStringSet(PLANLI, yeni).apply();
+    }
+
+    private static void alarmKur(Context c, String id, String saat) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        PendingIntent pi = alarmNiyeti(c, id, PendingIntent.FLAG_UPDATE_CURRENT);
+        if (pi == null) return;
+        long zaman = sonrakiZaman(saat);
+        try {
+            if (kesinAlarmVar(c)) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zaman, pi);
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zaman, pi);
+            }
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zaman, pi);
+        }
+    }
+
+    private static void alarmSil(Context c, String id) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        PendingIntent pi = alarmNiyeti(c, id, PendingIntent.FLAG_NO_CREATE);
+        if (pi != null) {
+            if (am != null) am.cancel(pi);
+            pi.cancel();
+        }
+    }
+
+    /** Android 12 ve sonrasında "Alarmlar ve hatırlatıcılar" izni açıksa bildirim tam vaktinde gelir. */
+    static boolean kesinAlarmVar(Context c) {
+        if (Build.VERSION.SDK_INT < 31) return true;
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        return am != null && am.canScheduleExactAlarms();
+    }
+
+    private static PendingIntent alarmNiyeti(Context c, String id, int bayrak) {
+        Intent i = new Intent(c, HatirlaticiAlici.class)
+                .setAction(EYLEM)
+                .setData(Uri.parse("nefes://hatirlatici/" + Uri.encode(id)))
+                .putExtra("id", id);
+        return PendingIntent.getBroadcast(c, istekKodu(id), i, bayrak | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static int istekKodu(String id) {
+        return id.hashCode() & 0x3fffffff;
+    }
+
+    private static int bildirimNo(String id) {
+        return 1000 + (id.hashCode() & 0x0fffffff);
+    }
+
+    /** "SS:DD" saatinin bir sonraki geleceği an (bugün geçtiyse yarın). */
+    static long sonrakiZaman(String saat) {
+        int s = 9;
+        int d = 0;
+        try {
+            String[] p = saat.split(":");
+            s = Math.max(0, Math.min(23, Integer.parseInt(p[0].trim())));
+            d = Math.max(0, Math.min(59, Integer.parseInt(p[1].trim())));
+        } catch (Exception e) {
+            // bozuksa 09:00
+        }
+        Calendar k = Calendar.getInstance();
+        k.set(Calendar.HOUR_OF_DAY, s);
+        k.set(Calendar.MINUTE, d);
+        k.set(Calendar.SECOND, 0);
+        k.set(Calendar.MILLISECOND, 0);
+        if (k.getTimeInMillis() <= System.currentTimeMillis() + 5000L) {
+            k.add(Calendar.DAY_OF_YEAR, 1);
+        }
+        return k.getTimeInMillis();
+    }
+
+    /** Bugünden kaydir gün sonrasının tarihi, sayfadakiyle aynı biçimde: 2026-12-07. */
+    static String gun(int kaydir) {
+        Calendar k = Calendar.getInstance();
+        k.add(Calendar.DAY_OF_YEAR, kaydir);
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(k.getTime());
+    }
+
+    /** Alarm çaldı: o günün turları bitmediyse bildirim göster, yarın için yeniden kur. */
+    static synchronized void caldi(Context c, String id) {
+        if (id == null) return;
+        JSONArray liste = liste(c);
+        JSONObject h = null;
+        for (int i = 0; i < liste.length(); i++) {
+            JSONObject x = liste.optJSONObject(i);
+            if (x != null && id.equals(x.optString("id", ""))) {
+                h = x;
+                break;
+            }
+        }
+        if (h == null || !h.optBoolean("acik", false)) {
+            alarmSil(c, id);
+            return;
+        }
+        String bugun = gun(0);
+        int hedef = Math.max(1, h.optInt("hedef", 10));
+        int tur = bugun.equals(h.optString("tarih", "")) ? h.optInt("tur", 0) : 0;
+        if (tur < hedef) {
+            String sonGun = h.optString("seriSonGun", "");
+            boolean seriSuruyor = sonGun.equals(bugun) || sonGun.equals(gun(-1));
+            int seri = seriSuruyor ? h.optInt("seri", 0) : 0;
+            goster(c, id, h.optString("baslik", "Nefes"), tur, hedef, seri);
+        }
+        alarmKur(c, id, h.optString("saat", "09:00"));
+    }
+
+    static void kanalKur(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        NotificationChannel k = new NotificationChannel(KANAL, "Günlük hatırlatma", NotificationManager.IMPORTANCE_HIGH);
+        k.setDescription("Egzersizlerin için her gün seçtiğin saatte gelen hatırlatma.");
+        nm.createNotificationChannel(k);
+    }
+
+    private static void goster(Context c, String id, String baslik, int tur, int hedef, int seri) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        if (Build.VERSION.SDK_INT >= 33
+                && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        kanalKur(c);
+        String metin;
+        if (tur <= 0) {
+            metin = "Bugünkü " + hedef + " turu yapma vakti.";
+        } else {
+            metin = "Bugün " + tur + "/" + hedef + " tur yaptın, " + (hedef - tur) + " tur kaldı.";
+        }
+        if (seri > 0) metin += " " + seri + " günlük alevin sönmesin.";
+
+        Intent ac = new Intent(c, MainActivity.class)
+                .putExtra("egzersiz", id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent dokun = PendingIntent.getActivity(c, istekKodu(id), ac,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+        Notification n = new Notification.Builder(c, KANAL)
+                .setSmallIcon(R.drawable.ic_bildirim)
+                .setColor(0xFF0D8A7E)
+                .setContentTitle(baslik)
+                .setContentText(metin)
+                .setStyle(new Notification.BigTextStyle().bigText(metin))
+                .setContentIntent(dokun)
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setShowWhen(true)
+                .build();
+        nm.notify(bildirimNo(id), n);
+    }
+}

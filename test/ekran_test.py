@@ -1,0 +1,309 @@
+"""Nefes uygulama sayfasının uçtan uca denemesi.
+
+Kullanım: python3 test/ekran_test.py [ekran_goruntusu_klasoru]
+Sayfayı telefon boyutunda açar, sahte bir telefon köprüsü (NefesAndroid) takar,
+saati elle ilerleterek turları çalıştırır ve her adımda ekran görüntüsü alır.
+"""
+import datetime
+import functools
+import http.server
+import json
+import os
+import socketserver
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+KOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'src', 'main', 'assets')
+CIKTI = sys.argv[1] if len(sys.argv) > 1 else '/tmp/nefes-ekran'
+os.makedirs(CIKTI, exist_ok=True)
+PORT = 8861
+
+SAHTE_KOPRU = """
+window.__kopru = [];
+window.__izin = 'kapali';
+window.__kesin = false;
+window.NefesAndroid = {
+  hatirlaticilar(j) { window.__kopru.push(['hatirlaticilar', JSON.parse(j)]); },
+  bildirimIzni() { return window.__izin; },
+  bildirimIzniIste() { window.__kopru.push(['bildirimIzniIste']); setTimeout(() => { window.__izin = 'acik'; window.nefesIzin(true); }, 30); },
+  bildirimAyarlari() { window.__kopru.push(['bildirimAyarlari']); },
+  kesinAlarm() { return window.__kesin; },
+  kesinAlarmAyari() { window.__kopru.push(['kesinAlarmAyari']); },
+  ekranAcik(a) { window.__kopru.push(['ekranAcik', a]); },
+  titret(d) { window.__kopru.push(['titret', d]); },
+  tema(t) { window.__kopru.push(['tema', t]); },
+  surum() { return '1.0.1'; },
+};
+"""
+
+hatalar = []
+kontroller = []
+
+
+def kontrol(ad, kosul, ayrinti=''):
+    kontroller.append((ad, bool(kosul)))
+    print(('  TAMAM ' if kosul else '  HATA  ') + ad + (('  → ' + str(ayrinti)) if not kosul and ayrinti != '' else ''))
+
+
+def sunucu():
+    class Sessiz(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    isleyici = functools.partial(Sessiz, directory=KOK)
+    isleyici.log_message = lambda *a, **k: None
+    socketserver.TCPServer.allow_reuse_address = True
+    s = socketserver.TCPServer(('127.0.0.1', PORT), isleyici)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+
+
+def son_hatirlatici(sayfa):
+    return sayfa.evaluate("(() => { const l = window.__kopru.filter(x => x[0] === 'hatirlaticilar'); return l.length ? l[l.length - 1][1] : null; })()")
+
+
+def main():
+    srv = sunucu()
+    with sync_playwright() as p:
+        tarayici = p.chromium.launch()
+        baglam = tarayici.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True,
+                                      has_touch=True, locale='tr-TR', timezone_id='Europe/Istanbul')
+        baglam.add_init_script(SAHTE_KOPRU)
+        sayfa = baglam.new_page()
+        sayfa.on('pageerror', lambda e: hatalar.append('pageerror: ' + str(e)))
+        sayfa.on('console', lambda m: hatalar.append('console: ' + m.text) if m.type == 'error' else None)
+        baslangic = datetime.datetime(2026, 12, 7, 8, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=3)))
+        sayfa.clock.install(time=baslangic)
+        sayfa.goto(f'http://127.0.0.1:{PORT}/index.html')
+        sayfa.clock.pause_at(baslangic + datetime.timedelta(seconds=1))
+        g = lambda ad: sayfa.screenshot(path=os.path.join(CIKTI, ad + '.png'))
+
+        def bekle(ms):  # sahte saati ve gerçek zamanı birlikte ilerlet (geçiş efektleri için)
+            sayfa.clock.run_for(ms)
+            sayfa.wait_for_timeout(ms)
+
+        print('1) Boş başlangıç')
+        g('01-bos')
+        kontrol('Egzersizlerim boş mesajı', sayfa.locator('.bos-kutu').count() == 1)
+        kontrol('Tüm Egzersizler kutusunda Ekle var', sayfa.locator('#tumEgzersizler .btn-ekle').inner_text().strip() == 'Ekle')
+        kontrol('Tarih yazısı', sayfa.locator('#tarih').inner_text() == '7 Aralık, Pazartesi', sayfa.locator('#tarih').inner_text())
+        kontrol('Tema köprüye bildirildi', ['tema', 'gunduz'] in sayfa.evaluate('window.__kopru'))
+
+        print('2) Kutuya dokununca yapılış penceresi')
+        sayfa.locator('#tumEgzersizler .satir h3').click()
+        sayfa.clock.run_for(500)
+        bekle(450)
+        g('02-pencere-eklenmemis')
+        metin = sayfa.locator('#pencere').inner_text()
+        kontrol('Yapılış: 4 saniye nefes al', '4 saniye nefes al.' in metin)
+        kontrol('Yapılış: 10 saniye tut', '10 saniye tut.' in metin)
+        kontrol('Yapılış: 5 saniye ver', '5 saniye ver.' in metin)
+        kontrol('Yapılış: Günde 10 kez', 'Günde 10 kez' in metin)
+        kontrol('Başla kilitli', sayfa.locator('#pencere [data-eylem="basla-kilitli"]').count() == 1)
+
+        sayfa.locator('#pencere [data-eylem="basla-kilitli"]').click(force=True)
+        bekle(250)
+        g('03-baslamak-icin-ekle')
+        kontrol('Kilitli Başla uyarı verir', 'önce egzersizi ekle' in sayfa.locator('#tost').inner_text())
+
+        print('3) Pencereden ekle')
+        sayfa.locator('#pEkle').click()
+        bekle(300)
+        g('04-pencere-eklendi')
+        kontrol('Pencerede Ekli yazıyor', sayfa.locator('#pencere .btn.ekli').inner_text().strip() == 'Ekli')
+        kontrol('Pencerede Başla açık', sayfa.locator('#pencere [data-eylem="calis"]').count() == 1)
+        kontrol('Bildirim izni istendi', ['bildirimIzniIste'] in sayfa.evaluate('window.__kopru'))
+        h = son_hatirlatici(sayfa)
+        kontrol('Hatırlatıcı köprüye gitti (09:00, açık)', h and h[0]['saat'] == '09:00' and h[0]['acik'] is True and h[0]['hedef'] == 10, h)
+        sayfa.locator('#pencere [data-eylem="kapat-pencere"]').click()
+        bekle(400)
+        g('05-ana-eklendi')
+        kontrol('Egzersizlerim kartı', sayfa.locator('#egzersizlerim .benim').count() == 1)
+        kontrol('Tüm Egzersizler kutusunda Ekli', sayfa.locator('#tumEgzersizler .btn-ekli').inner_text().strip() == 'Ekli')
+        kontrol('Alev 0', sayfa.locator('#egzersizlerim .alev b').inner_text() == '0')
+
+        print('4) Egzersiz ekranı ve sayaç')
+        sayfa.locator('#egzersizlerim .btn-basla').click()
+        sayfa.clock.run_for(400)
+        bekle(400)
+        g('06-calisma-bos')
+        kontrol('Daire Başla diyor', sayfa.locator('#dUst').inner_text() == 'Başla')
+        kontrol('Ekran açık tutuluyor', ['ekranAcik', True] in sayfa.evaluate('window.__kopru'))
+        sayfa.locator('#daire').click()
+        sayfa.clock.run_for(1200)
+        g('07a-nefes-al')
+        kontrol('1. adım Nefes al', sayfa.locator('#dUst').inner_text() == 'Nefes al')
+        kontrol('Sayaç 3 (4 sn adımın 1,2. saniyesi)', sayfa.locator('#dSayi').inner_text() == '3', sayfa.locator('#dSayi').inner_text())
+        sayfa.clock.run_for(3000)  # 4,2 sn
+        g('07b-tut')
+        kontrol('2. adım Tut (otomatik geçti)', sayfa.locator('#dUst').inner_text() == 'Tut')
+        kontrol('Tut sayacı 10', sayfa.locator('#dSayi').inner_text() == '10', sayfa.locator('#dSayi').inner_text())
+        sayfa.clock.run_for(10000)  # 14,2 sn
+        g('07c-ver')
+        kontrol('3. adım Ver', sayfa.locator('#dUst').inner_text() == 'Ver')
+        kontrol('Ver sayacı 5', sayfa.locator('#dSayi').inner_text() == '5', sayfa.locator('#dSayi').inner_text())
+        kontrol('Sesli/titreşimli uyarı', sayfa.evaluate("window.__kopru.filter(x => x[0] === 'titret').length") == 3)
+        sayfa.clock.run_for(5000)  # 19,2 sn
+        g('08-tur-bitti')
+        kontrol('Tur tamam', 'Tur tamam' in sayfa.locator('#daire').inner_text())
+        kontrol('Bugün 1/10', sayfa.locator('#cBugun').inner_text() == 'Bugün 1/10 tur', sayfa.locator('#cBugun').inner_text())
+        h = son_hatirlatici(sayfa)
+        kontrol('Hatırlatıcıya bugünkü tur gitti', h[0]['tur'] == 1 and h[0]['tarih'] == '2026-12-07', h)
+        sayfa.clock.run_for(2000)
+        kontrol('Daire yeniden Başla', sayfa.locator('#dUst').inner_text() == 'Başla')
+
+        print('5) Durdurma sayılmaz')
+        sayfa.locator('#cDugme').click()
+        sayfa.clock.run_for(3000)
+        sayfa.locator('#cDugme').click()
+        sayfa.clock.run_for(300)
+        kontrol('Durdurulan tur sayılmadı', sayfa.locator('#cBugun').inner_text() == 'Bugün 1/10 tur')
+        kontrol('Durduruldu mesajı', 'sayılmadı' in sayfa.locator('#cMesaj').inner_text())
+
+        print('6) Tutma süresini artır: verme yarısı olur')
+        sayfa.locator('[data-eylem="ayar-artir"]').click()
+        sayfa.locator('[data-eylem="ayar-artir"]').click()
+        sayfa.clock.run_for(100)
+        adimlar = sayfa.locator('#cAdimlar').inner_text().replace('\n', ' ')
+        kontrol('Tut 12 sn, Ver 6 sn', '12 sn' in adimlar and '6 sn' in adimlar, adimlar)
+        sayfa.locator('[data-eylem="ayar-artir"]').click()
+        sayfa.clock.run_for(100)
+        adimlar = sayfa.locator('#cAdimlar').inner_text().replace('\n', ' ')
+        kontrol('Tut 13 sn, Ver 6,5 sn', '13 sn' in adimlar and '6,5 sn' in adimlar, adimlar)
+        sayfa.locator('[data-eylem="ayar-azalt"]').click()
+        sayfa.clock.run_for(100)
+        g('09-tut-12')
+
+        print('7) Kalan 9 tur → günlük hedef ve alev')
+        for i in range(9):
+            sayfa.locator('#cDugme').click()
+            sayfa.clock.run_for(4000 + 12000 + 6000 + 300)
+            sayfa.clock.run_for(1900)
+        sayfa.clock.run_for(50)
+        kontrol('Bugün 10/10', sayfa.locator('#cBugun').inner_text() == 'Bugün 10/10 tur', sayfa.locator('#cBugun').inner_text())
+        kontrol('Alev yandı (1)', sayfa.locator('#cAlev .alev.yanik b').inner_text() == '1')
+        kontrol('Rekor tutma 12', sayfa.evaluate("NEFES.kayit('nefes-uzatma').rekor") == 12)
+        kontrol('Kutlama mesajı kalıyor', 'Alevin yandı: 1 günlük seri' in sayfa.locator('#cMesaj').inner_text(), sayfa.locator('#cMesaj').inner_text())
+        g('10-hedef-tamam')
+        sayfa.locator('#cDugme').click()
+        sayfa.clock.run_for(23000)
+        kontrol('Fazladan tur sayılır (11)', 'Bugün 11/10' in sayfa.locator('#cBugun').inner_text())
+
+        print('8) Egzersiz içinden bildirim saati')
+        sayfa.clock.run_for(2000)
+        sayfa.locator('#cZil').click()
+        bekle(300)
+        g('11-bildirim-diyalogu')
+        sayfa.fill('#bSaat', '07:30')
+        h = son_hatirlatici(sayfa)
+        kontrol('Saat 07:30 köprüye gitti', h[0]['saat'] == '07:30', h)
+        kontrol('Bugünkü hedef bitti bilgisi köprüde', h[0]['tur'] == 11 and h[0]['seri'] == 1 and h[0]['seriSonGun'] == '2026-12-07', h)
+        sayfa.locator('#bAcik').click()
+        h = son_hatirlatici(sayfa)
+        kontrol('Bildirim kapatılınca köprüde kapalı', h[0]['acik'] is False, h)
+        sayfa.locator('#bAcik').click()
+        kontrol('Yeniden açıldı', son_hatirlatici(sayfa)[0]['acik'] is True)
+        kontrol('Ekrandaki zil 07:30', '07:30' in sayfa.locator('#cZil').inner_text())
+        sayfa.locator('#diyalog [data-eylem="kapat-diyalog"]').click()
+        bekle(300)
+
+        print('9) Geri tuşu sırası')
+        kontrol('Geri: egzersiz ekranı kapanır', sayfa.evaluate('window.nefesGeri()') is True)
+        bekle(400)
+        g('12-ana-tamam')
+        kontrol('Kartta 11/10 ve yanık alev', sayfa.locator('#egzersizlerim .alev.yanik').count() == 1)
+        kontrol('Ana sayfada geri: uygulama arka plana', sayfa.evaluate('window.nefesGeri()') is False)
+        kontrol('Ekran kararabilir (kapatınca)', ['ekranAcik', False] in sayfa.evaluate('window.__kopru'))
+
+        print('10) Ayarlar ve Gece görünümü')
+        sayfa.locator('[data-sekme="ayarlar"]').click()
+        bekle(300)
+        g('13-ayarlar-gunduz')
+        kontrol('Ayarlar: sürüm', 'Nefes 1.0.1' in sayfa.locator('#sayfa-ayarlar').inner_text())
+        kontrol('Ayarlar: tam vaktinde satırı', sayfa.locator('[data-eylem="kesin-alarm"]').count() == 1)
+        sayfa.locator('[data-tema="gece"]').click()
+        bekle(400)
+        g('14-ayarlar-gece')
+        kontrol('Gece köprüye bildirildi', ['tema', 'gece'] in sayfa.evaluate('window.__kopru'))
+        sayfa.locator('[data-sekme="egzersizler"]').click()
+        bekle(300)
+        g('15-ana-gece')
+        sayfa.locator('#egzersizlerim .benim h3').click()
+        bekle(450)
+        g('16-pencere-gece')
+        sayfa.locator('#pencere [data-eylem="calis"]').click()
+        bekle(400)
+        sayfa.locator('#cDugme').click()
+        sayfa.clock.run_for(6000)
+        g('17-calisma-gece-tut')
+        sayfa.evaluate('window.nefesArkaPlan()')
+        sayfa.clock.run_for(100)
+        kontrol('Arka plana geçince tur yarıda kalır', 'yarıda kaldı' in sayfa.locator('#cMesaj').inner_text())
+        sayfa.evaluate('window.nefesGeri()')
+        bekle(400)
+
+        print('11) Ertesi gün ve seri')
+        sayfa.clock.run_for(24 * 3600 * 1000 - 120000)  # 8 Aralık sabahı
+        bekle(100)
+        kontrol('Yeni gün: tarih 8 Aralık', sayfa.locator('#tarih').inner_text().startswith('8 Aralık'), sayfa.locator('#tarih').inner_text())
+        kontrol('Yeni gün: alev sönük ama seri 1', sayfa.locator('#egzersizlerim .alev:not(.yanik) b').inner_text() == '1')
+        kontrol('Yeni gün: 0/10', '0' in sayfa.locator('#egzersizlerim .tur-sayi').inner_text())
+        h = son_hatirlatici(sayfa)
+        kontrol('Köprü: yeni gün, tur 0, seri 1 (dün)', h[0]['tarih'] == '2026-12-08' and h[0]['tur'] == 0 and h[0]['seri'] == 1 and h[0]['seriSonGun'] == '2026-12-07', h)
+        g('18-ertesi-gun')
+
+        print('12) Seri hesabı (kayıtlı geçmişle)')
+        sonuc = sayfa.evaluate("""(() => {
+          const k = { gunler: {} };
+          const g = d => k.gunler[d] = 10;
+          g('2026-12-01'); g('2026-12-02'); g('2026-12-03'); k.gunler['2026-12-04'] = 9; g('2026-12-05'); g('2026-12-06');
+          return [NEFES.seriHesapla(k, 10, '2026-12-07'), NEFES.seriHesapla(k, 10, '2026-12-06'), NEFES.seriHesapla(k, 10, '2026-12-08'),
+                  NEFES.istatistik(k, 10), NEFES.gunKaydir('2026-03-01', -1), NEFES.gunKaydir('2024-12-31', 1)];
+        })()""")
+        kontrol('Bugün eksik, dünle 2 gün seri', sonuc[0] == 2, sonuc)
+        kontrol('Bugün tamam: 2 gün', sonuc[1] == 2, sonuc)
+        kontrol('Bir gün atlanınca seri 0', sonuc[2] == 0, sonuc)
+        kontrol('En uzun 3, toplam 5', sonuc[3] == {'toplam': 5, 'enUzun': 3}, sonuc)
+        kontrol('Gün kaydırma (ay ve yıl geçişi)', sonuc[4] == '2026-02-28' and sonuc[5] == '2025-01-01', sonuc)
+
+        print('13) Kayıt kalıcı mı (sayfayı yeniden aç)')
+        sayfa.reload()
+        bekle(300)
+        kontrol('Yeniden açılınca Gece ve ekli egzersiz duruyor', sayfa.evaluate("document.body.dataset.tema") == 'gece' and sayfa.locator('#egzersizlerim .benim').count() == 1)
+        kontrol('Bildirim saati duruyor', 'Her gün 07:30' in sayfa.locator('#egzersizlerim .kart-bilgi').inner_text())
+
+        print('14) Çıkarma: geçmiş silinmez')
+        sayfa.locator('#tumEgzersizler .btn-ekli').click()
+        bekle(300)
+        g('19-cikar-onay')
+        sayfa.locator('#diyalog [data-eylem="onayla"]').click()
+        bekle(300)
+        kontrol('Çıkarıldı', sayfa.locator('#egzersizlerim .benim').count() == 0)
+        kontrol('Köprü listesi boş', son_hatirlatici(sayfa) == [])
+        sayfa.locator('#tumEgzersizler .btn-ekle').click()
+        bekle(300)
+        kontrol('Yeniden eklenince seri geri geldi', sayfa.locator('#egzersizlerim .alev b').inner_text() == '1')
+
+        print('15) Bildirime dokununca egzersiz ekranı açılır')
+        bekle(5200)
+        sayfa.evaluate("window.nefesAc('nefes-uzatma')")
+        bekle(400)
+        kontrol('Bildirimden egzersiz ekranı', sayfa.evaluate('NEFES.C.acik') is True and sayfa.locator('#calisma').is_visible())
+        g('20-bildirimden-acildi')
+
+        tarayici.close()
+    srv.shutdown()
+    print()
+    if hatalar:
+        print('Sayfa hataları:')
+        for h in hatalar:
+            print('  ' + h)
+    basarisiz = [a for a, k in kontroller if not k]
+    print(f'{len(kontroller) - len(basarisiz)}/{len(kontroller)} kontrol geçti.')
+    print('Ekran görüntüleri: ' + CIKTI)
+    sys.exit(1 if basarisiz or hatalar else 0)
+
+
+if __name__ == '__main__':
+    main()
