@@ -35,7 +35,19 @@ window.NefesAndroid = {
   titret(d) { window.__kopru.push(['titret', d]); },
   tema(t) { window.__kopru.push(['tema', t]); },
   surum() { return '1.0.1'; },
+  dinle(b) {
+    window.__kopru.push(['dinle', b]);
+    if (b) setTimeout(() => window.nefesDinleme(window.__mikIzin === 'acik' ? 'dinliyor' : 'izin-yok'), 20);
+    else setTimeout(() => window.nefesDinleme('durdu'), 5);
+  },
+  mikrofonIzni() { return window.__mikIzin; },
+  mikrofonIzniIste() {
+    window.__kopru.push(['mikrofonIzniIste']);
+    setTimeout(() => { if (window.__mikVer) window.__mikIzin = 'acik'; window.nefesMikrofonIzin(window.__mikIzin === 'acik'); }, 30);
+  },
 };
+window.__mikIzin = 'kapali';
+window.__mikVer = true;
 """
 
 hatalar = []
@@ -334,6 +346,75 @@ def main():
         sayfa.locator('#cDugme').click()
         sayfa.clock.run_for(300)
         kontrol('Durdurulan tur sayılmadı (9/10)', 'Bugün 9/10' in sayfa.locator('#cBugun').inner_text())
+
+        print('17) Sesle başlat (“Başla”)')
+        son_dinle = lambda: sayfa.evaluate("(() => { const l = window.__kopru.filter(x => x[0] === 'dinle'); return l.length ? l[l.length - 1] : null; })()")
+        bekle(300)
+        kontrol('Sesle başlat düğmesi görünür ve kapalı', sayfa.locator('#cSesli').is_visible() and 'Sesle başlat' in sayfa.locator('#cSesli').inner_text())
+        kontrol('Kapalıyken dinleme istenmiyor', son_dinle() == ['dinle', False], son_dinle())
+        g('23-sesle-baslat-kapali')
+        sayfa.evaluate("window.__mikVer = false")
+        sayfa.locator('#cSesli').click()
+        bekle(200)
+        kontrol('İzin verilmezse kapalı kalır ve söyler', 'Sesle başlat' in sayfa.locator('#cSesli').inner_text() and 'Mikrofon izni verilmedi' in sayfa.locator('#tost').inner_text()
+                and sayfa.evaluate('NEFES.durum.sesliKomut') is False, sayfa.locator('#cSesli').inner_text())
+        sayfa.evaluate("window.__mikVer = true")
+        sayfa.locator('#cSesli').click()
+        bekle(200)
+        kontrol('Dokununca izin yeniden istendi', sayfa.evaluate("window.__kopru.filter(x => x[0] === 'mikrofonIzniIste').length") == 2)
+        kontrol('İzin gelince dinliyor', son_dinle() == ['dinle', True] and 'Dinliyor' in sayfa.locator('#cSesli').inner_text(), sayfa.locator('#cSesli').inner_text())
+        g('25-dinliyor')
+        sayfa.evaluate("window.nefesDinleme('izin-yok')")
+        kontrol('İzin sonradan kalkarsa: Mikrofon izni gerekli', 'Mikrofon izni gerekli' in sayfa.locator('#cSesli').inner_text())
+        g('24-mikrofon-izni-gerekli')
+        sayfa.locator('#cSesli').click()
+        bekle(200)
+        kontrol('Dokununca izin sorulur, sonra dinler', sayfa.evaluate("window.__kopru.filter(x => x[0] === 'mikrofonIzniIste').length") == 3 and 'Dinliyor' in sayfa.locator('#cSesli').inner_text())
+        sayfa.evaluate('window.nefesSesliBasla()')
+        sayfa.clock.run_for(1200)
+        kontrol('“Başla” duyulunca tur başladı', sayfa.evaluate('NEFES.C.durum') == 'calisiyor' and sayfa.locator('#dUst').inner_text() == 'Nefes al')
+        kontrol('Tur sürerken dinleme durdu', son_dinle() == ['dinle', False], son_dinle())
+        kontrol('Düğme: Tur bitince yeniden dinler', 'Tur bitince' in sayfa.locator('#cSesli').inner_text())
+        g('26-sesle-basladi')
+        sayfa.clock.run_for(4000 + 14000 + 7000)
+        bekle(100)
+        kontrol('Tur bitince yeniden dinliyor', son_dinle() == ['dinle', True] and 'Dinliyor' in sayfa.locator('#cSesli').inner_text())
+        kontrol('Sesle başlayan tur sayıldı (10/10)', 'Bugün 10/10' in sayfa.locator('#cBugun').inner_text(), sayfa.locator('#cBugun').inner_text())
+        sayfa.evaluate('window.nefesSesliBasla()')
+        sayfa.clock.run_for(900)
+        kontrol('“Tur tamam” görünürken de “Başla” turu başlatır', sayfa.evaluate('NEFES.C.durum') == 'calisiyor')
+        sayfa.locator('#cDugme').click()
+        sayfa.clock.run_for(300)
+        kontrol('Durdurulunca dinleme yeniden açılır', sayfa.evaluate('NEFES.C.durum') == 'bos' and son_dinle() == ['dinle', True])
+        sayfa.locator('#cZil').click()
+        bekle(300)
+        sayfa.evaluate('window.nefesSesliBasla()')
+        bekle(100)
+        kontrol('Pencere açıkken “Başla” yok sayılır', sayfa.evaluate('NEFES.C.durum') != 'calisiyor')
+        kontrol('Yok sayınca yeniden dinler', son_dinle() == ['dinle', True])
+        sayfa.locator('#diyalog [data-eylem="kapat-diyalog"]').click()
+        bekle(300)
+        sayfa.evaluate('window.nefesArkaPlan()')
+        kontrol('Arka planda dinleme durur', son_dinle() == ['dinle', False])
+        sayfa.evaluate('window.nefesOnPlan()')
+        bekle(100)
+        kontrol('Öne gelince yeniden dinler', son_dinle() == ['dinle', True])
+        sayfa.evaluate('window.nefesGeri()')
+        bekle(400)
+        kontrol('Egzersiz ekranı kapanınca dinleme durur', son_dinle() == ['dinle', False])
+        sayfa.locator('[data-sekme="ayarlar"]').click()
+        bekle(300)
+        kontrol('Ayarlar: Sesle başlat açık görünüyor', sayfa.locator('[data-ayar="sesliKomut"]').is_checked())
+        g('27-ayarlar-sesle-baslat')
+        sayfa.locator('[data-ayar="sesliKomut"]').click()
+        bekle(100)
+        kontrol('Ayarlar: kapatıldı', sayfa.evaluate('NEFES.durum.sesliKomut') is False)
+        sayfa.locator('[data-sekme="egzersizler"]').click()
+        bekle(300)
+        sayfa.locator('#egzersizlerim .btn-basla').click()
+        bekle(400)
+        kontrol('Kapalıyken egzersiz ekranında dinlenmez', son_dinle() == ['dinle', False] and 'Sesle başlat' in sayfa.locator('#cSesli').inner_text())
+        kontrol('Ayar kalıcı (kapalı kaydedildi)', sayfa.evaluate("JSON.parse(localStorage.getItem('nefes.durum.v1')).sesliKomut") is False)
 
         tarayici.close()
     srv.shutdown()

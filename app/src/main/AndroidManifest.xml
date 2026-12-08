@@ -9,6 +9,15 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Adım değişince kısa titreşim. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- "Başla" deyince turu başlatmak için. Yalnızca egzersiz ekranı açıkken ve tur başlamadan önce dinler. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Telefonun ses tanıma hizmetine ulaşmak için (Android 11 ve sonrası). -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"

@@ -233,7 +233,15 @@ body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
 .daire[data-adim="bos"] .d-alt{color:var(--vurgu-ust);opacity:.85}
 .daire[data-adim="bitti"] .d-alt{color:var(--vurgu);font-size:15px}
 
-.c-mesaj{min-height:40px;max-width:400px;text-align:center;font-size:14px;color:var(--yazi2);padding:4px 8px 0;display:flex;align-items:center;justify-content:center}
+.sesli{display:inline-flex;align-items:center;gap:7px;height:36px;margin-top:10px;padding:0 15px 0 12px;border-radius:999px;background:var(--yuzey);box-shadow:inset 0 0 0 1px var(--cizgi);font-size:13.5px;font-weight:700;color:var(--yazi2);max-width:100%;transition:background-color .2s,color .2s,box-shadow .2s}
+.sesli span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sesli svg{width:17px;height:17px;flex:none}
+.sesli:active{transform:scale(.97)}
+.sesli.dinliyor{background:var(--vurgu-zemin);color:var(--vurgu);box-shadow:inset 0 0 0 1.5px var(--vurgu-cizgi)}
+.sesli.sorun{background:var(--tehlike-z);color:var(--tehlike);box-shadow:none}
+.sesli .nabiz{width:8px;height:8px;border-radius:50%;background:var(--vurgu);flex:none;animation:nabiz 1.4s ease-in-out infinite}
+@keyframes nabiz{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+.c-mesaj{min-height:34px;max-width:400px;text-align:center;font-size:14px;color:var(--yazi2);padding:4px 8px 0;display:flex;align-items:center;justify-content:center}
 .c-mesaj.kutlama{color:var(--alev-yazi);font-weight:700}
 .c-adimlar{list-style:none;display:flex;gap:8px;width:100%;max-width:420px}
 .c-adimlar li{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 4px;border-radius:14px;background:var(--yuzey);box-shadow:inset 0 0 0 1.5px var(--cizgi);transition:background-color .3s,box-shadow .3s,opacity .3s}
@@ -385,6 +393,7 @@ label.ayar-sira{cursor:pointer}
         <div class="d-alt" id="dAlt"></div>
       </div>
     </div>
+    <button class="sesli" id="cSesli" data-eylem="sesli" hidden></button>
     <p class="c-mesaj" id="cMesaj"></p>
     <ol class="c-adimlar" id="cAdimlar"></ol>
     <div class="c-ayar" id="cAyar"></div>
@@ -421,6 +430,8 @@ const IKON = {
   tik: cizgi('<path d="M5 12.5l4.3 4.3L19 7.3"/>', ' stroke-width="2.4"'),
   tikBuyuk: cizgi('<path d="M5 12.5l4.3 4.3L19 7.3"/>', ' stroke-width="1.8"'),
   kapat: cizgi('<path d="M6 6l12 12M18 6L6 18"/>'),
+  mikrofon: cizgi('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'),
+  mikrofonYok: cizgi('<path d="M15 9.3V6a3 3 0 0 0-5.8-1.1M9 9v2a3 3 0 0 0 4.6 2.5"/><path d="M5.5 11a6.5 6.5 0 0 0 10.4 5.2M18.4 12.5c.1-.5.1-1 .1-1.5M12 17.5V21M3.5 3.5l17 17"/>'),
   geriAl: cizgi('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
   geri: cizgi('<path d="M15 5l-7 7 7 7"/>', ' stroke-width="2.2"'),
   ileri: cizgi('<path d="M9 6l6 6-6 6"/>'),
@@ -474,6 +485,7 @@ function yukle() {
     tema: d.tema === 'gece' ? 'gece' : 'gunduz',
     ses: d.ses !== false,
     titresim: d.titresim !== false,
+    sesliKomut: d.sesliKomut === true,
     eklenen: Array.isArray(d.eklenen) ? d.eklenen.filter((id, i, l) => EGZ[id] && l.indexOf(id) === i) : [],
     egz: d.egz && typeof d.egz === 'object' ? d.egz : {},
   };
@@ -856,7 +868,9 @@ function calismaAc(id) {
   calismaCiz();
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('acik')));
   ekranAcik(true);
+  sesHazirla();
   bostaSay();
+  dinlemeyiGuncelle();
 }
 function calismaKapat(hemen) {
   if (!C.acik) return;
@@ -865,6 +879,7 @@ function calismaKapat(hemen) {
   clearTimeout(C.bosta);
   C.acik = false; C.durum = 'bos';
   ekranAcik(false);
+  dinlemeyiGuncelle();
   const el = $('#calisma');
   el.classList.remove('acik');
   if (!P.acik) document.body.classList.remove('kilitli');
@@ -875,7 +890,7 @@ function calismaKapat(hemen) {
 /* Egzersiz ekranı açıkken ekran kararmaz; 2 dakika dokunulmazsa bu bırakılır. */
 function bostaSay() {
   clearTimeout(C.bosta);
-  C.bosta = setTimeout(() => { if (C.acik && C.durum !== 'calisiyor') ekranAcik(false); }, 120000);
+  C.bosta = setTimeout(() => { if (C.acik && C.durum !== 'calisiyor') ekranAcik(false); }, durum.sesliKomut ? 600000 : 120000);
 }
 function temizle() {
   cancelAnimationFrame(C.raf);
@@ -925,6 +940,7 @@ function calismaCiz() {
   mEl.textContent = m;
   mEl.classList.toggle('kutlama', C.mesaj === 'kutla');
   if (!calisiyor) daireDurgun(tur, ex.gunluk);
+  sesliCiz();
 }
 function mesaj(tur, hedef, seri) {
   if (C.durum === 'calisiyor') return 'Durdurursan bu tur sayılmaz.';
@@ -971,6 +987,7 @@ function turBaslat() {
   ekranAcik(true);
   clearTimeout(C.bosta);
   calismaCiz();
+  dinlemeyiGuncelle();
   yayEl.style.opacity = '1';
   adimla();
   C.aralik = setInterval(adimla, 200);
@@ -1028,6 +1045,7 @@ function turBitti() {
   calismaCiz();
   anaCiz();
   bostaSay();
+  dinlemeyiGuncelle();
   C.bekle = setTimeout(() => {
     if (C.acik && C.durum === 'bitti') { C.durum = 'bos'; calismaCiz(); }
   }, 1800);
@@ -1037,6 +1055,7 @@ function turDurdur(neden) {
   C.durum = 'bos'; C.idx = -1; C.mesaj = neden || '';
   if (C.acik) calismaCiz();
   bostaSay();
+  dinlemeyiGuncelle();
 }
 function ayarDegis(fark) {
   if (!C.acik || C.durum === 'calisiyor') return;
@@ -1193,11 +1212,59 @@ function ayarlarCiz() {
     '<section class="bolum"><div class="bolum-bas"><h2>Egzersiz sırasında</h2></div><div class="ayar-kutu">' +
       '<label class="ayar-sira"><span class="metin"><b>Sesli uyarı</b><small>Adım değişince kısa bir ses</small></span><input type="checkbox" class="anahtar" data-ayar="ses"' + (durum.ses ? ' checked' : '') + '></label>' +
       '<label class="ayar-sira"><span class="metin"><b>Titreşim</b><small>Adım değişince kısa bir titreşim</small></span><input type="checkbox" class="anahtar" data-ayar="titresim"' + (durum.titresim ? ' checked' : '') + '></label>' +
+      (sesKomutVar() ? '<label class="ayar-sira"><span class="metin"><b>Sesle başlat</b><small>Egzersiz ekranındayken “Başla” deyince tur başlar. Mikrofon yalnızca o ekranda, tur başlamadan önce dinler.</small></span><input type="checkbox" class="anahtar" data-ayar="sesliKomut"' + (durum.sesliKomut ? ' checked' : '') + '></label>' : '') +
     '</div><p class="ayar-not">Egzersiz ekranı açıkken telefonun ekranı kararmaz.</p></section>' +
     '<section class="bolum"><div class="bolum-bas"><h2>Bildirimler</h2></div><div class="ayar-kutu">' + bildirimler + '</div></section>' +
     '<section class="bolum"><div class="bolum-bas"><h2>Hakkında</h2></div><div class="ayar-kutu">' +
       '<div class="ayar-sira"><span class="metin"><b>Nefes' + (surum ? ' ' + surum : '') + '</b><small>SRA Atölye · Kayıtların yalnızca bu telefonda tutulur.</small></span></div>' +
     '</div></section>';
+}
+
+/* ════════════════ Sesle başlatma ("Başla") ════════════════
+   Telefon, egzersiz ekranı açıkken ve tur sürmüyorken dinler; "Başla" duyunca tur başlar. */
+let dinleme = 'durdu';   // telefondan gelen durum: dinliyor, durdu, izin-yok, ag, yok, dil-yok
+let onPlanda = true;
+const sesKomutVar = () => !!(A && typeof A.dinle === 'function');
+function dinlemeGerekli() {
+  return durum.sesliKomut && sesKomutVar() && onPlanda && C.acik && C.durum !== 'calisiyor';
+}
+function dinlemeyiGuncelle() {
+  if (sesKomutVar()) kopru('dinle', dinlemeGerekli());
+  sesliCiz();
+}
+function sesliCiz() {
+  const el = $('#cSesli');
+  if (!el) return;
+  if (!sesKomutVar()) { el.hidden = true; return; }
+  el.hidden = false;
+  let sinif = 'sesli', metin, ikon = IKON.mikrofon, nabiz = false;
+  if (!durum.sesliKomut) { metin = 'Sesle başlat'; ikon = IKON.mikrofonYok; }
+  else if (C.durum === 'calisiyor') metin = 'Tur bitince yeniden dinler';
+  else if (dinleme === 'dinliyor') { metin = 'Dinliyor · “Başla” de'; sinif += ' dinliyor'; nabiz = true; }
+  else if (dinleme === 'izin-yok') { metin = 'Mikrofon izni gerekli'; sinif += ' sorun'; }
+  else if (dinleme === 'ag') { metin = 'Ses tanımaya bağlanılamadı, yeniden deneniyor'; sinif += ' sorun'; }
+  else if (dinleme === 'yok') { metin = 'Bu telefonda ses tanıma yok'; sinif += ' sorun'; }
+  else if (dinleme === 'dil-yok') { metin = 'Türkçe ses tanıma kullanılamıyor'; sinif += ' sorun'; }
+  else metin = 'Dinlemeye hazırlanıyor…';
+  el.className = sinif;
+  el.setAttribute('aria-pressed', String(durum.sesliKomut));
+  el.innerHTML = ikon + '<span>' + metin + '</span>' + (nabiz ? '<i class="nabiz"></i>' : '');
+}
+function sesliAc() {
+  durum.sesliKomut = true;
+  kaydet();
+  sesHazirla();
+  if (kopru('mikrofonIzni') !== 'acik') kopru('mikrofonIzniIste');
+  dinlemeyiGuncelle();
+  bostaSay();
+  if (sekme === 'ayarlar') ayarlarCiz();
+}
+function sesliKapat() {
+  durum.sesliKomut = false;
+  kaydet();
+  dinlemeyiGuncelle();
+  bostaSay();
+  if (sekme === 'ayarlar') ayarlarCiz();
 }
 
 /* ════════════════ Dokunmalar ════════════════ */
@@ -1227,6 +1294,11 @@ document.addEventListener('click', e => {
       break;
     case 'ayar-azalt': ayarDegis(-1); break;
     case 'tur-geri': turGeriAl(id || C.id); break;
+    case 'sesli':
+      if (!durum.sesliKomut) { sesliAc(); tost('Sesle başlat açık. “Başla” deyince tur başlar.'); }
+      else if (dinleme === 'izin-yok') kopru('mikrofonIzniIste');
+      else { sesliKapat(); tost('Sesle başlat kapandı.'); }
+      break;
     case 'ayar-artir': ayarDegis(1); break;
     case 'bildirim': bildirimDiyalogu(id || C.id); break;
     case 'ses':
@@ -1250,6 +1322,7 @@ document.addEventListener('change', e => {
     durum[t.dataset.ayar] = t.checked;
     kaydet();
     if (t.dataset.ayar === 'ses' && t.checked) sesHazirla();
+    if (t.dataset.ayar === 'sesliKomut') { if (t.checked) sesliAc(); else sesliKapat(); }
   } else if (t.id === 'bAcik' && D.id) {
     kayit(D.id).bildirim.acik = t.checked;
     bildirimDegisti();
@@ -1277,13 +1350,31 @@ window.nefesAc = function (id) {
   else pencereAc(id);
 };
 window.nefesArkaPlan = function () {
+  onPlanda = false;
   if (C.durum === 'calisiyor') turDurdur('arka');
   kaydet();
+  dinlemeyiGuncelle();
 };
 window.nefesOnPlan = function () {
+  onPlanda = true;
   hepsiniCiz();
   hatirlaticilariGonder();
   if (C.acik) { ekranAcik(true); bostaSay(); }
+  dinlemeyiGuncelle();
+};
+/* Telefon "Başla" duydu. */
+window.nefesSesliBasla = function () {
+  if (C.acik && C.durum !== 'calisiyor' && durum.sesliKomut && !D.acik && !P.acik) turBaslat();
+  else dinlemeyiGuncelle();
+};
+window.nefesDinleme = function (d) {
+  dinleme = String(d || 'durdu');
+  sesliCiz();
+};
+window.nefesMikrofonIzin = function (verildi) {
+  if (verildi) { dinlemeyiGuncelle(); return; }
+  sesliKapat(); // izin yoksa kapalı kalsın; düğmeye yeniden basınca izin yeniden sorulur
+  tost('Mikrofon izni verilmedi. Sesle başlatmak için gerekli.');
 };
 window.nefesIzin = function (verildi) {
   hepsiniCiz();

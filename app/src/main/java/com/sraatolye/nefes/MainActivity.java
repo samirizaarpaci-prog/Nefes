@@ -12,10 +12,15 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
 import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -31,16 +36,22 @@ import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.Locale;
+
 /**
  * Nefes uygulamasının Android kabuğu.
  * Uygulamanın kendisi app/src/main/assets/index.html sayfasıdır; bu sınıf onu tam ekran açar,
  * geri tuşunu sayfaya iletir ve sayfanın istediği telefon işlerini yapar:
- * günlük bildirim, titreşim, egzersiz sırasında ekranı açık tutma ve Gündüz/Gece görünümü.
+ * günlük bildirim, titreşim, egzersiz sırasında ekranı açık tutma, Gündüz/Gece görünümü
+ * ve "Başla" deyince turu başlatmak için ses tanıma.
  */
 public class MainActivity extends Activity {
     private static final String SAYFA = "file:///android_asset/index.html";
     private static final String BILDIRIM_IZNI = "android.permission.POST_NOTIFICATIONS";
     private static final int IZIN_KODU = 41;
+    private static final String MIKROFON_IZNI = "android.permission.RECORD_AUDIO";
+    private static final int MIKROFON_KODU = 42;
     /** Sayfadaki Gündüz ve Gece zemin renkleriyle aynı. */
     private static final int ZEMIN_GUNDUZ = 0xFFF7F7F4;
     private static final int ZEMIN_GECE = 0xFF0B0C0F;
@@ -49,6 +60,14 @@ public class MainActivity extends Activity {
     private WebView web;
     private boolean sayfaHazir = false;
     private String bekleyenEgzersiz = null;
+
+    // Ses tanıma: sayfa isteyince dinler, "Başla" duyunca sayfaya haber verir.
+    private final Handler el = new Handler(Looper.getMainLooper());
+    private final Runnable yenidenDinle = this::dinlemeyiBaslat;
+    private SpeechRecognizer tanici;
+    private boolean dinlemeIstegi = false;
+    private boolean oturumAcik = false;
+    private int hataSayisi = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -208,6 +227,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        dinlemeIstegi = false; // arka planda mikrofon hiç dinlemez
+        taniyiDurdur();
         if (web != null) {
             web.evaluateJavascript("window.nefesArkaPlan && window.nefesArkaPlan()", null);
             web.onPause();
@@ -226,6 +247,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        el.removeCallbacksAndMessages(null);
+        taniciyiKapat();
         if (web != null) {
             web.removeJavascriptInterface("NefesAndroid");
             web.destroy();
@@ -266,7 +289,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int kod, String[] izinler, int[] sonuclar) {
         super.onRequestPermissionsResult(kod, izinler, sonuclar);
-        if (kod == IZIN_KODU) izinSonucu();
+        if (kod == IZIN_KODU) {
+            izinSonucu();
+        } else if (kod == MIKROFON_KODU && web != null) {
+            web.evaluateJavascript("window.nefesMikrofonIzin && window.nefesMikrofonIzin(" + mikrofonVar() + ")", null);
+        }
     }
 
     private void izinSonucu() {
@@ -301,6 +328,205 @@ public class MainActivity extends Activity {
                     Uri.parse("package:" + getPackageName())));
         } catch (Exception e) {
             // ayar ekranı açılamadı
+        }
+    }
+
+    // ───────────── Sesle başlatma ("Başla") ─────────────
+
+    private boolean mikrofonVar() {
+        return checkSelfPermission(MIKROFON_IZNI) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Mikrofon iznini sorar; daha önce kesin "hayır" denmişse uygulama ayarlarını açar. */
+    private void mikrofonIzniniIste() {
+        if (mikrofonVar()) {
+            if (web != null) web.evaluateJavascript("window.nefesMikrofonIzin && window.nefesMikrofonIzin(true)", null);
+            return;
+        }
+        SharedPreferences t = Hatirlatici.tercihler(this);
+        if (!t.getBoolean("mikrofonSoruldu", false) || shouldShowRequestPermissionRationale(MIKROFON_IZNI)) {
+            t.edit().putBoolean("mikrofonSoruldu", true).apply();
+            requestPermissions(new String[]{MIKROFON_IZNI}, MIKROFON_KODU);
+        } else {
+            uygulamaAyarlariniAc();
+        }
+    }
+
+    /** Sayfa ister: egzersiz ekranı açık ve tur sürmüyorken dinle, değilse dur. */
+    private void dinlemeAyarla(boolean iste) {
+        dinlemeIstegi = iste;
+        el.removeCallbacks(yenidenDinle);
+        if (!iste) {
+            taniyiDurdur();
+            jsDinleme("durdu");
+            return;
+        }
+        if (!mikrofonVar()) {
+            jsDinleme("izin-yok");
+            return;
+        }
+        if (!oturumAcik) dinlemeyiBaslat();
+    }
+
+    private void dinlemeyiBaslat() {
+        if (!dinlemeIstegi || isFinishing() || web == null) return;
+        if (!mikrofonVar()) {
+            jsDinleme("izin-yok");
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            jsDinleme("yok");
+            return;
+        }
+        try {
+            if (tanici == null) {
+                tanici = SpeechRecognizer.createSpeechRecognizer(this);
+                tanici.setRecognitionListener(new Dinleyici());
+            }
+            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+                    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                    .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+            oturumAcik = true;
+            tanici.startListening(i);
+        } catch (Exception e) {
+            taniciyiKapat();
+            yenidenDene(2000);
+        }
+    }
+
+    private void taniyiDurdur() {
+        el.removeCallbacks(yenidenDinle);
+        oturumAcik = false;
+        if (tanici != null) {
+            try {
+                tanici.cancel();
+            } catch (Exception e) {
+                // zaten durmuş
+            }
+        }
+    }
+
+    private void taniciyiKapat() {
+        oturumAcik = false;
+        if (tanici != null) {
+            try {
+                tanici.destroy();
+            } catch (Exception e) {
+                // kapanmış
+            }
+            tanici = null;
+        }
+    }
+
+    private void yenidenDene(long gecikme) {
+        el.removeCallbacks(yenidenDinle);
+        if (dinlemeIstegi) el.postDelayed(yenidenDinle, gecikme);
+    }
+
+    private void jsDinleme(String d) {
+        if (web != null) web.evaluateJavascript("window.nefesDinleme && window.nefesDinleme(" + JSONObject.quote(d) + ")", null);
+    }
+
+    /** Duyulanlarda "başla" (başlat, başlayalım…) ile başlayan bir kelime var mı? */
+    static boolean baslaVarMi(Bundle b) {
+        if (b == null) return false;
+        ArrayList<String> sonuclar = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        if (sonuclar == null) return false;
+        Locale tr = Locale.forLanguageTag("tr-TR");
+        for (String s : sonuclar) {
+            if (s == null) continue;
+            String k = s.toLowerCase(tr).replace('ş', 's');
+            for (String kelime : k.split("[^\\p{L}]+")) {
+                if (kelime.startsWith("basla")) return true;
+            }
+        }
+        return false;
+    }
+
+    private void baslaDuyuldu() {
+        dinlemeIstegi = false; // tur bitince sayfa yeniden dinlemeyi ister
+        taniyiDurdur();
+        if (web != null) web.evaluateJavascript("window.nefesSesliBasla && window.nefesSesliBasla()", null);
+    }
+
+    private class Dinleyici implements RecognitionListener {
+        @Override
+        public void onReadyForSpeech(Bundle b) {
+            hataSayisi = 0;
+            jsDinleme("dinliyor");
+        }
+
+        @Override
+        public void onBeginningOfSpeech() {
+        }
+
+        @Override
+        public void onRmsChanged(float db) {
+        }
+
+        @Override
+        public void onBufferReceived(byte[] veri) {
+        }
+
+        @Override
+        public void onEndOfSpeech() {
+        }
+
+        @Override
+        public void onPartialResults(Bundle b) {
+            if (oturumAcik && baslaVarMi(b)) baslaDuyuldu();
+        }
+
+        @Override
+        public void onResults(Bundle b) {
+            boolean duydu = oturumAcik && baslaVarMi(b);
+            oturumAcik = false;
+            if (duydu) baslaDuyuldu();
+            else yenidenDene(200);
+        }
+
+        @Override
+        public void onError(int hata) {
+            oturumAcik = false;
+            if (!dinlemeIstegi) return;
+            switch (hata) {
+                case SpeechRecognizer.ERROR_NO_MATCH:
+                case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                    yenidenDene(200); // sessizlik: hemen yeniden dinle
+                    break;
+                case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+                    dinlemeIstegi = false;
+                    jsDinleme("izin-yok");
+                    break;
+                case SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED:
+                case SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE:
+                    hataSayisi++;
+                    jsDinleme("dil-yok");
+                    yenidenDene(Math.min(30000L, 5000L * hataSayisi));
+                    break;
+                case SpeechRecognizer.ERROR_NETWORK:
+                case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+                case SpeechRecognizer.ERROR_SERVER:
+                    hataSayisi++;
+                    jsDinleme("ag");
+                    yenidenDene(Math.min(15000L, 2000L * hataSayisi));
+                    break;
+                case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:
+                    taniyiDurdur();
+                    yenidenDene(700);
+                    break;
+                default:
+                    hataSayisi++;
+                    if (hataSayisi >= 3) taniciyiKapat(); // hizmet bozulduysa yeniden kurulur
+                    yenidenDene(Math.min(10000L, 700L * hataSayisi));
+            }
+        }
+
+        @Override
+        public void onEvent(int tur, Bundle b) {
         }
     }
 
@@ -405,6 +631,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String surum() {
             return surumAdi();
+        }
+
+        @JavascriptInterface
+        public void dinle(boolean iste) {
+            runOnUiThread(() -> dinlemeAyarla(iste));
+        }
+
+        @JavascriptInterface
+        public String mikrofonIzni() {
+            return mikrofonVar() ? "acik" : "kapali";
+        }
+
+        @JavascriptInterface
+        public void mikrofonIzniIste() {
+            runOnUiThread(MainActivity.this::mikrofonIzniniIste);
         }
     }
 }
