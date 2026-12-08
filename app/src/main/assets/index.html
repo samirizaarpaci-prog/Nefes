@@ -253,7 +253,12 @@ body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
 .sayac-btn:disabled{opacity:.35}
 .c-ayar .deger{min-width:60px;text-align:center;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
 .c-gun{width:100%;max-width:420px;margin-top:14px}
-.c-gun .baslik{display:flex;justify-content:space-between;font-size:13px;color:var(--yazi2);font-weight:650;margin-bottom:7px}
+.c-gun .baslik{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:34px;font-size:13px;color:var(--yazi2);font-weight:650;margin-bottom:6px}
+.c-gun .baslik b{color:var(--yazi);font-variant-numeric:tabular-nums;margin-left:3px}
+.geri-al{flex:none;display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px 0 10px;border-radius:999px;background:var(--yuzey);box-shadow:inset 0 0 0 1px var(--cizgi);font-size:13px;font-weight:700;color:var(--yazi2);transition:opacity .2s,background-color .15s}
+.geri-al svg{width:16px;height:16px}
+.geri-al:active{background:var(--yuzey2)}
+.geri-al:disabled{opacity:.35}
 .c-alt{padding:10px 18px 16px;max-width:560px;width:100%;margin:0 auto}
 .c-alt .btn{height:56px;font-size:17px;border-radius:18px}
 
@@ -383,7 +388,7 @@ label.ayar-sira{cursor:pointer}
     <p class="c-mesaj" id="cMesaj"></p>
     <ol class="c-adimlar" id="cAdimlar"></ol>
     <div class="c-ayar" id="cAyar"></div>
-    <div class="c-gun"><div class="baslik"><span>Bugünkü turlar</span><span id="cGunSayi"></span></div><div class="parcalar buyuk" id="cParcalar"></div></div>
+    <div class="c-gun"><div class="baslik"><span>Bugünkü turlar <b id="cGunSayi"></b></span><button class="geri-al" id="cGeriAl" data-eylem="tur-geri" hidden></button></div><div class="parcalar buyuk" id="cParcalar"></div></div>
   </div></div>
   <div class="c-alt"><button class="btn birincil genis" id="cDugme" data-eylem="basla-durdur"></button></div>
 </section>
@@ -416,6 +421,7 @@ const IKON = {
   tik: cizgi('<path d="M5 12.5l4.3 4.3L19 7.3"/>', ' stroke-width="2.4"'),
   tikBuyuk: cizgi('<path d="M5 12.5l4.3 4.3L19 7.3"/>', ' stroke-width="1.8"'),
   kapat: cizgi('<path d="M6 6l12 12M18 6L6 18"/>'),
+  geriAl: cizgi('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
   geri: cizgi('<path d="M15 5l-7 7 7 7"/>', ' stroke-width="2.2"'),
   ileri: cizgi('<path d="M9 6l6 6-6 6"/>'),
   zil: cizgi('<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 1.8h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>'),
@@ -490,6 +496,7 @@ function kayit(id) {
   if (!/^\d{2}:\d{2}$/.test(String(k.bildirim.saat))) k.bildirim.saat = '09:00';
   if (!k.gunler || typeof k.gunler !== 'object') k.gunler = {};
   if (typeof k.rekor !== 'number') k.rekor = 0;
+  if (!Array.isArray(k.sonTurlar)) k.sonTurlar = [];
   return k;
 }
 const ekliMi = id => durum.eklenen.indexOf(id) >= 0;
@@ -894,6 +901,11 @@ function calismaCiz() {
   $('#cBugun').innerHTML = 'Bugün <b>' + tur + '</b>/' + ex.gunluk + ' tur';
   $('#cGunSayi').textContent = tur > ex.gunluk ? tur + ' tur (hedef ' + ex.gunluk + ')' : tur + '/' + ex.gunluk;
   $('#cParcalar').innerHTML = parcalar(tur, ex.gunluk);
+  const ga = $('#cGeriAl');
+  ga.hidden = tur <= 0;
+  ga.disabled = calisiyor;
+  ga.dataset.id = C.id;
+  ga.innerHTML = IKON.geriAl + '<span>Turu geri al</span>';
   $('#cAdimlar').innerHTML = ex.adimlar.map((s, i) =>
     '<li data-tur="' + s.tur + '" class="' + (calisiyor ? (i < C.idx ? 'bitti' : i === C.idx ? 'simdi' : '') : '') + '">' +
     '<span class="ad">' + (i + 1) + '. ' + s.ad + '</span><b>' + snKisa(calisiyor && C.ayar ? s.sure(C.ayar) : s.sure(a)) + '</b></li>'
@@ -918,6 +930,7 @@ function mesaj(tur, hedef, seri) {
   if (C.durum === 'calisiyor') return 'Durdurursan bu tur sayılmaz.';
   if (C.mesaj === 'durdu') return 'Tur durduruldu, sayılmadı.';
   if (C.mesaj === 'arka') return 'Uygulamadan çıkıldığı için tur yarıda kaldı, sayılmadı.';
+  if (C.mesaj === 'geri') return 'Bir tur geri alındı.';
   if (C.mesaj === 'kutla') return 'Bugünkü ' + hedef + ' tur tamam. Alevin yandı: ' + seri + ' günlük seri!';
   if (tur >= hedef) return 'Bugünkü ' + hedef + ' tur tamam. İstersen fazladan tur yapabilirsin.';
   return '';
@@ -1002,6 +1015,9 @@ function turBitti() {
   const once = k.gunler[bugun] || 0;
   k.gunler[bugun] = once + 1;
   const tutulan = C.ayar ? C.ayar[ex.ayar.anahtar] : 0;
+  // Geri alınabilsin diye bugünkü turlar sırayla saklanır (rekoru da geri çevirmek için).
+  k.sonTurlar = k.sonTurlar.filter(t => t && t.gun === bugun).slice(-49);
+  k.sonTurlar.push({ gun: bugun, tut: tutulan, oncekiRekor: k.rekor });
   if (ex.ayar.anahtar === 'tut' && tutulan > k.rekor) k.rekor = tutulan;
   kaydet();
   C.durum = 'bitti'; C.idx = -1;
@@ -1034,6 +1050,41 @@ function ayarDegis(fark) {
   calismaCiz();
   ekranAcik(true);
   bostaSay();
+}
+
+/* Turu geri al: bugünkü son turu siler (yanlışlıkla sayılan ya da düzgün yapılamayan tur için). */
+function turGeriAl(id) {
+  if (!EGZ[id] || (C.acik && C.id === id && C.durum === 'calisiyor')) return;
+  const ex = EGZ[id], k = kayit(id), bugun = gunAnahtari();
+  const n = k.gunler[bugun] || 0;
+  if (n <= 0) return;
+  if (n === 1) delete k.gunler[bugun]; else k.gunler[bugun] = n - 1;
+  k.sonTurlar = k.sonTurlar.filter(t => t && t.gun === bugun);
+  const t = k.sonTurlar.length ? k.sonTurlar.pop() : null;
+  if (t && typeof t.oncekiRekor === 'number' && t.tut > t.oncekiRekor && k.rekor === t.tut) k.rekor = t.oncekiRekor;
+  kaydet();
+  if (C.acik && C.id === id) {
+    if (C.durum === 'bitti') { clearTimeout(C.bekle); C.durum = 'bos'; }
+    C.mesaj = 'geri';
+  }
+  hatirlaticilariGonder();
+  hepsiniCiz();
+  tost('Bir tur geri alındı. Bugün ' + (n - 1) + '/' + ex.gunluk + '.', { ad: 'Vazgeç', fn: () => turYinele(id, t, bugun) });
+}
+/* Vazgeç: geri alınan turu yerine koyar. */
+function turYinele(id, t, gun) {
+  if (gun !== gunAnahtari()) return;
+  const k = kayit(id);
+  k.gunler[gun] = (k.gunler[gun] || 0) + 1;
+  if (t) {
+    k.sonTurlar.push(t);
+    if (t.tut > k.rekor) k.rekor = t.tut;
+  }
+  kaydet();
+  if (C.acik && C.id === id && C.mesaj === 'geri') C.mesaj = '';
+  hatirlaticilariGonder();
+  hepsiniCiz();
+  tost('Tur geri geldi.');
 }
 
 /* ════════════════ Diyaloglar ════════════════ */
@@ -1175,6 +1226,7 @@ document.addEventListener('click', e => {
       else turBaslat();
       break;
     case 'ayar-azalt': ayarDegis(-1); break;
+    case 'tur-geri': turGeriAl(id || C.id); break;
     case 'ayar-artir': ayarDegis(1); break;
     case 'bildirim': bildirimDiyalogu(id || C.id); break;
     case 'ses':

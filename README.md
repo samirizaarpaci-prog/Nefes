@@ -5,6 +5,7 @@ Ses teknikleri için egzersiz uygulaması. SRA Atölye.
 - **Egzersizler** sekmesi: üstte *Egzersizlerim*, altta *Tüm Egzersizler*. Bir egzersizin yanındaki **Ekle**'ye basınca
   Egzersizlerim'e geçer ve **Ekli** yazar. Kutuya dokununca yapılışı anlatan pencere açılır; **Başla** için egzersizin eklenmiş olması gerekir.
 - Egzersiz ekranında daireye ya da **Başla**'ya basınca adımlar sırayla çalışır; süre dolan adım kendiliğinden bir sonrakine geçer.
+  Yanlış sayılan bir tur, egzersiz ekranındaki **Turu geri al** ile silinir (hemen ardından **Vazgeç** ile geri getirilebilir).
 - **Alev**: o egzersizin günlük hedefinin (ör. günde 10 tur) art arda kaç gün tamamlandığını gösterir.
 - **Günlük bildirim**: her egzersizin bildirim saati egzersizin içinden (zil düğmesi) ayarlanır. O günün turları bittiyse bildirim gelmez.
 - **Görünüm**: Ayarlar'dan *Gündüz* (beyaz) ya da *Gece* (siyah). Arka plandaki desen küçük beşgenlerden (Kahire döşemesi) oluşur.
