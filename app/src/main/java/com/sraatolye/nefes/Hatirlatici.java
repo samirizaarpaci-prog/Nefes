@@ -17,15 +17,19 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * Günlük egzersiz hatırlatmaları.
  * Sayfa, eklenen egzersizlerin bildirim saatlerini ve o günkü tur sayısını buraya gönderir;
  * telefon her gün o saatte bir alarm kurar. Alarm çalınca, o günün turları bitmemişse bildirim gösterilir.
+ * Aynı saate kurulu egzersizler tek bildirimde toplanır.
  */
 final class Hatirlatici {
     static final String EYLEM = "com.sraatolye.nefes.HATIRLAT";
@@ -71,21 +75,29 @@ final class Hatirlatici {
         Set<String> yeni = new HashSet<>();
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         String bugun = gun(0);
+        Map<String, Boolean> saatBitti = new HashMap<>();
         for (int i = 0; i < liste.length(); i++) {
             JSONObject h = liste.optJSONObject(i);
             if (h == null) continue;
             String id = h.optString("id", "");
             if (id.isEmpty()) continue;
+            boolean bitti = turu(h, bugun) >= hedefi(h);
             if (h.optBoolean("acik", false)) {
-                alarmKur(c, id, h.optString("saat", "09:00"));
+                String saat = h.optString("saat", "09:00");
+                alarmKur(c, id, saat);
                 yeni.add(id);
+                Boolean onceki = saatBitti.get(saat);
+                saatBitti.put(saat, (onceki == null || onceki) && bitti);
             } else {
                 alarmSil(c, id);
             }
             // O günün turları bittiyse ekranda bekleyen hatırlatmayı da kaldır.
-            if (nm != null && bugun.equals(h.optString("tarih", ""))
-                    && h.optInt("tur", 0) >= h.optInt("hedef", 10)) {
-                nm.cancel(bildirimNo(id));
+            if (nm != null && bitti) nm.cancel(bildirimNo(id));
+        }
+        // Aynı saatteki egzersizlerin hepsi bittiyse toplu hatırlatmayı da kaldır.
+        if (nm != null) {
+            for (Map.Entry<String, Boolean> e : saatBitti.entrySet()) {
+                if (e.getValue()) nm.cancel(topluNo(e.getKey()));
             }
         }
         for (String id : eski) {
@@ -143,6 +155,19 @@ final class Hatirlatici {
         return 1000 + (id.hashCode() & 0x0fffffff);
     }
 
+    private static int topluNo(String saat) {
+        return 0x30000000 | (saat.hashCode() & 0x00ffffff);
+    }
+
+    private static int hedefi(JSONObject h) {
+        return Math.max(1, h.optInt("hedef", 10));
+    }
+
+    /** O günkü tur sayısı (kayıt başka bir güne aitse 0). */
+    private static int turu(JSONObject h, String bugun) {
+        return bugun.equals(h.optString("tarih", "")) ? h.optInt("tur", 0) : 0;
+    }
+
     /** "SS:DD" saatinin bir sonraki geleceği an (bugün geçtiyse yarın). */
     static long sonrakiZaman(String saat) {
         int s = 9;
@@ -172,7 +197,10 @@ final class Hatirlatici {
         return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(k.getTime());
     }
 
-    /** Alarm çaldı: o günün turları bitmediyse bildirim göster, yarın için yeniden kur. */
+    /**
+     * Alarm çaldı: aynı saate kurulu ve o günkü turları bitmemiş egzersizler için bildirim göster
+     * (birden fazlaysa tek bildirimde), sonra yarın için yeniden kur.
+     */
     static synchronized void caldi(Context c, String id) {
         if (id == null) return;
         JSONArray liste = liste(c);
@@ -188,16 +216,51 @@ final class Hatirlatici {
             alarmSil(c, id);
             return;
         }
+        String saat = h.optString("saat", "09:00");
         String bugun = gun(0);
-        int hedef = Math.max(1, h.optInt("hedef", 10));
-        int tur = bugun.equals(h.optString("tarih", "")) ? h.optInt("tur", 0) : 0;
-        if (tur < hedef) {
-            String sonGun = h.optString("seriSonGun", "");
-            boolean seriSuruyor = sonGun.equals(bugun) || sonGun.equals(gun(-1));
-            int seri = seriSuruyor ? h.optInt("seri", 0) : 0;
-            goster(c, id, h.optString("baslik", "Nefes"), tur, hedef, seri);
+        ArrayList<JSONObject> bekleyen = new ArrayList<>();
+        for (int i = 0; i < liste.length(); i++) {
+            JSONObject x = liste.optJSONObject(i);
+            if (x == null || !x.optBoolean("acik", false) || !saat.equals(x.optString("saat", ""))) continue;
+            if (turu(x, bugun) < hedefi(x)) bekleyen.add(x);
         }
-        alarmKur(c, id, h.optString("saat", "09:00"));
+        if (bekleyen.size() == 1) {
+            gosterTek(c, bekleyen.get(0), bugun);
+        } else if (bekleyen.size() > 1) {
+            gosterToplu(c, saat, bekleyen, bugun);
+        }
+        alarmKur(c, id, saat);
+    }
+
+    private static void gosterTek(Context c, JSONObject h, String bugun) {
+        String id = h.optString("id", "");
+        int hedef = hedefi(h);
+        int tur = turu(h, bugun);
+        String sonGun = h.optString("seriSonGun", "");
+        boolean seriSuruyor = sonGun.equals(bugun) || sonGun.equals(gun(-1));
+        int seri = seriSuruyor ? h.optInt("seri", 0) : 0;
+        String metin;
+        if (tur <= 0) {
+            metin = "Bugünkü " + hedef + " turu yapma vakti.";
+        } else {
+            metin = "Bugün " + tur + "/" + hedef + " tur yaptın, " + (hedef - tur) + " tur kaldı.";
+        }
+        if (seri > 0) metin += " " + seri + " günlük alevin sönmesin.";
+        bildir(c, bildirimNo(id), id, h.optString("baslik", "Nefes"), metin, metin);
+    }
+
+    private static void gosterToplu(Context c, String saat, ArrayList<JSONObject> bekleyen, String bugun) {
+        StringBuilder adlar = new StringBuilder();
+        StringBuilder satirlar = new StringBuilder();
+        for (JSONObject x : bekleyen) {
+            String ad = x.optString("baslik", "");
+            if (adlar.length() > 0) adlar.append(", ");
+            adlar.append(ad);
+            if (satirlar.length() > 0) satirlar.append('\n');
+            satirlar.append("• ").append(ad).append(": ").append(turu(x, bugun)).append('/').append(hedefi(x)).append(" tur");
+        }
+        String metin = bekleyen.size() + " egzersiz seni bekliyor: " + adlar;
+        bildir(c, topluNo(saat), "*", "Egzersiz vakti", metin, satirlar.toString());
     }
 
     static void kanalKur(Context c) {
@@ -208,7 +271,8 @@ final class Hatirlatici {
         nm.createNotificationChannel(k);
     }
 
-    private static void goster(Context c, String id, String baslik, int tur, int hedef, int seri) {
+    /** Bildirimi gösterir. Aynı numarayla yeniden gösterilirse ikinci kez ses çıkarmaz. */
+    private static void bildir(Context c, int no, String egzersiz, String baslik, String metin, String uzunMetin) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 33
@@ -216,18 +280,10 @@ final class Hatirlatici {
             return;
         }
         kanalKur(c);
-        String metin;
-        if (tur <= 0) {
-            metin = "Bugünkü " + hedef + " turu yapma vakti.";
-        } else {
-            metin = "Bugün " + tur + "/" + hedef + " tur yaptın, " + (hedef - tur) + " tur kaldı.";
-        }
-        if (seri > 0) metin += " " + seri + " günlük alevin sönmesin.";
-
         Intent ac = new Intent(c, MainActivity.class)
-                .putExtra("egzersiz", id)
+                .putExtra("egzersiz", egzersiz)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent dokun = PendingIntent.getActivity(c, istekKodu(id), ac,
+        PendingIntent dokun = PendingIntent.getActivity(c, no, ac,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Notification n = new Notification.Builder(c, KANAL)
@@ -235,12 +291,13 @@ final class Hatirlatici {
                 .setColor(0xFF0D8A7E)
                 .setContentTitle(baslik)
                 .setContentText(metin)
-                .setStyle(new Notification.BigTextStyle().bigText(metin))
+                .setStyle(new Notification.BigTextStyle().bigText(uzunMetin))
                 .setContentIntent(dokun)
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setShowWhen(true)
+                .setOnlyAlertOnce(true)
                 .build();
-        nm.notify(bildirimNo(id), n);
+        nm.notify(no, n);
     }
 }

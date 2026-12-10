@@ -162,6 +162,8 @@ body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
 .yapilis p.not{font-size:13.5px;color:var(--yazi2);padding-top:3px}
 .bilgi-kutu{display:flex;gap:10px;margin-top:12px;padding:12px 14px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--cizgi);font-size:13.5px;color:var(--yazi2)}
 .bilgi-kutu svg{flex:none;width:18px;height:18px;margin-top:1px;color:var(--vurgu)}
+.uyari-kutu{margin-top:8px}
+.uyari-kutu svg{color:var(--alev-yazi)}
 .ayar-satiri{width:100%;display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;background:var(--yuzey2);margin-top:12px;text-align:left}
 .ayar-satiri .ikon{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--vurgu-zemin);color:var(--vurgu);flex:none}
 .ayar-satiri .ikon svg{width:20px;height:20px}
@@ -225,6 +227,7 @@ body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
 .daire[data-adim="bitti"] .top{transition:transform .55s cubic-bezier(.2,.8,.2,1),background-color .35s}
 .daire-yazi{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
 .d-ust{font-size:21px;font-weight:750;color:var(--renk);line-height:1.2}
+.d-ust.uzun{font-size:18px}
 .d-sayi{font-size:66px;font-weight:300;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--yazi)}
 .d-sayi:empty{display:none}
 .d-sayi svg{width:58px;height:58px;color:var(--vurgu)}
@@ -251,7 +254,9 @@ body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
 .c-adimlar li.simdi[data-tur="tut"]{background:var(--tut-z);box-shadow:inset 0 0 0 1.5px var(--tut)}
 .c-adimlar li.simdi[data-tur="ver"]{background:var(--ver-z);box-shadow:inset 0 0 0 1.5px var(--ver)}
 .c-adimlar li.bitti{opacity:.5}
-.c-ayar{width:100%;max-width:420px;margin-top:10px;padding:10px 10px 10px 14px;border-radius:16px;background:var(--yuzey);box-shadow:inset 0 0 0 1px var(--cizgi);display:flex;align-items:center;gap:8px;transition:opacity .25s}
+.c-ayar{width:100%;max-width:420px;margin-top:10px;border-radius:16px;background:var(--yuzey);box-shadow:inset 0 0 0 1px var(--cizgi);transition:opacity .25s}
+.ayar-satir{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px}
+.ayar-satir + .ayar-satir{border-top:1px solid var(--cizgi)}
 .c-ayar.kilit{opacity:.45;pointer-events:none}
 .c-ayar .metin{flex:1;min-width:0;display:flex;flex-direction:column}
 .c-ayar .metin b{font-size:14.5px;font-weight:700}
@@ -267,7 +272,9 @@ body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
 .geri-al svg{width:16px;height:16px}
 .geri-al:active{background:var(--yuzey2)}
 .geri-al:disabled{opacity:.35}
-.c-alt{padding:10px 18px 16px;max-width:560px;width:100%;margin:0 auto}
+.c-alt{padding:10px 18px 16px;max-width:560px;width:100%;margin:0 auto;display:flex;gap:10px}
+.c-alt #cDurdur{flex:none;padding:0 18px}
+.c-alt #cDugme{flex:1;min-width:0}
 .c-alt .btn{height:56px;font-size:17px;border-radius:18px}
 
 /* ══════════════ Diyalog ══════════════ */
@@ -301,8 +308,11 @@ body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
 /* ══════════════ Kısa bildirim (tost) ══════════════ */
 .tost{position:fixed;left:50%;bottom:92px;z-index:70;transform:translate(-50%,16px);opacity:0;pointer-events:none;width:max-content;max-width:calc(100% - 28px);background:#1F2229;color:#F3F4F6;border-radius:14px;padding:11px 14px;font-size:14px;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;align-items:center;gap:14px;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1)}
 body[data-tema="gece"] .tost{background:#E9EBEE;color:#15171C}
-.tost.acik{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.tost.yukari{bottom:96px}
+.tost.acik{opacity:1;transform:translate(-50%,0)}
+.tost.acik button{pointer-events:auto}
+/* Egzersiz ekranında alttaki düğmelerin üstünü kapatmasın diye üstte çıkar. */
+.tost.yukari{bottom:auto;top:62px;transform:translate(-50%,-16px)}
+.tost.yukari.acik{transform:translate(-50%,0)}
 .tost button{color:#6FDCCB;font-weight:750;white-space:nowrap;padding:4px 0}
 body[data-tema="gece"] .tost button{color:#0D8A7E}
 
@@ -399,7 +409,7 @@ label.ayar-sira{cursor:pointer}
     <div class="c-ayar" id="cAyar"></div>
     <div class="c-gun"><div class="baslik"><span>Bugünkü turlar <b id="cGunSayi"></b></span><button class="geri-al" id="cGeriAl" data-eylem="tur-geri" hidden></button></div><div class="parcalar buyuk" id="cParcalar"></div></div>
   </div></div>
-  <div class="c-alt"><button class="btn birincil genis" id="cDugme" data-eylem="basla-durdur"></button></div>
+  <div class="c-alt"><button class="btn durdur" id="cDurdur" data-eylem="durdur" hidden></button><button class="btn birincil genis" id="cDugme" data-eylem="basla-durdur"></button></div>
 </section>
 
 <div class="diyalog-perde" id="diyalogPerde" data-eylem="diyalog-disi" hidden><div class="diyalog" id="diyalog" role="dialog" aria-modal="true"></div></div>
@@ -447,7 +457,9 @@ const ALEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="alev-dis"
 
 /* ════════════════ Egzersizler ════════════════
    Yeni bir egzersiz eklemek için bu listeye bir kayıt eklemek yeter.
-   sure(a): adımın saniye cinsinden süresi; a = kullanıcının ayarladığı değerler. */
+   sure(a): adımın saniye cinsinden süresi; a = kullanıcının ayarladığı değerler.
+   serbest: true olan adımın süresi yoktur; sayaç ileri sayar, kişi adımı bitirince dokunur.
+   gunluk: varsayılan günlük tur hedefi (egzersiz ekranından değiştirilebilir). */
 const EGZERSIZLER = [
   {
     id: 'nefes-uzatma',
@@ -456,6 +468,7 @@ const EGZERSIZLER = [
     varsayilan: { tut: 10 },
     ayar: { anahtar: 'tut', ad: 'Tutma süresi', enAz: 4, enCok: 120, adim: 1,
             aciklama: a => 'Verme ' + snKisa(a.tut / 2) + ' olur, tutmanın yarısı.' },
+    ozet: a => '4 sn al · ' + snKisa(a.tut) + ' tut · ' + snKisa(a.tut / 2) + ' ver',
     adimlar: [
       { tur: 'al', ad: 'Nefes al', sure: () => 4 },
       { tur: 'tut', ad: 'Tut', sure: a => a.tut },
@@ -467,6 +480,74 @@ const EGZERSIZLER = [
       { tur: 'ver', metin: '<b>' + saniyeYazi(a.tut / 2) + '</b> ver.', not: 'Bu süreyi ikinci adımın yarısı olacak şekilde artırmaya çalış.' },
     ],
     aciklama: 'Tutma süresini egzersiz ekranındaki + ile artırabilirsin; verme süresi kendiliğinden tutmanın yarısı olur.',
+    rekor: { ad: 'rekor tutma (sn)', deger: a => a.tut },
+  },
+  {
+    id: 'diyafram',
+    ad: 'Diyafram Nefesi',
+    gunluk: 10,
+    ozet: () => 'Nefes al · ver · kendi hızında',
+    adimlar: [
+      { tur: 'al', ad: 'Nefes al', serbest: true },
+      { tur: 'ver', ad: 'Nefesi ver', serbest: true },
+    ],
+    yapilis: () => [
+      { tur: 'al', metin: 'Diyafram nefesi al.' },
+      { tur: 'ver', metin: 'Nefesi ver.' },
+    ],
+    aciklama: 'Her turda nefesi ne kadar sürede verdiğin kaydedilir.',
+    rekor: { ad: 'en uzun verme (sn)', deger: (a, sureler) => sureler[1] / 1000,
+             mesaj: x => 'Bu tur nefesi ' + snKisa(x) + ' boyunca verdin.' },
+  },
+  {
+    id: 'patlak-lastik',
+    ad: 'Patlak Lastik',
+    gunluk: 10,
+    ozet: () => 'Nefes al · tıslayarak ver · kendi hızında',
+    adimlar: [
+      { tur: 'al', ad: 'Nefes al', serbest: true },
+      { tur: 'ver', ad: 'Tıslayarak ver', serbest: true },
+    ],
+    yapilis: () => [
+      { tur: 'al', metin: 'Diyafram nefesi al.' },
+      { tur: 'ver', metin: 'Tıslayarak ver.' },
+    ],
+    aciklama: 'Her turdaki tıslama süren kaydedilir; en uzunu rekorun olur.',
+    rekor: { ad: 'en uzun tıslama (sn)', deger: (a, sureler) => sureler[1] / 1000,
+             mesaj: x => 'Bu tur ' + snKisa(x) + ' tısladın.' },
+  },
+  {
+    id: '4-7-8',
+    ad: '4-7-8',
+    gunluk: 4,
+    ozet: () => '4 sn al · 7 sn tut · 8 sn ver',
+    adimlar: [
+      { tur: 'al', ad: 'Nefes al', sure: () => 4 },
+      { tur: 'tut', ad: 'Nefes tut', sure: () => 7 },
+      { tur: 'ver', ad: 'Nefes ver', sure: () => 8 },
+    ],
+    yapilis: () => [
+      { tur: 'al', metin: '<b>4 saniye</b> nefes al.' },
+      { tur: 'tut', metin: '<b>7 saniye</b> nefes tut.' },
+      { tur: 'ver', metin: '<b>8 saniye</b> nefes ver.' },
+    ],
+    uyari: 'Bu tekniği yaygınlaştıran Dr. Andrew Weil, ilk ay bir seferde 4 turu geçmemeyi öneriyor. Günlük hedef bu yüzden 4 tur; egzersiz ekranından değiştirebilirsin.',
+  },
+  {
+    id: '5-5-5',
+    ad: '5-5-5',
+    gunluk: 10,
+    ozet: () => '5 sn çek · 5 sn tut · 5 sn geri ver',
+    adimlar: [
+      { tur: 'al', ad: 'Çek', sure: () => 5 },
+      { tur: 'tut', ad: 'Tut', sure: () => 5 },
+      { tur: 'ver', ad: 'Geri ver', sure: () => 5 },
+    ],
+    yapilis: () => [
+      { tur: 'al', metin: '<b>5 saniye</b> çek.' },
+      { tur: 'tut', metin: '<b>5 saniye</b> tut.' },
+      { tur: 'ver', metin: '<b>5 saniye</b> geri ver.' },
+    ],
   },
 ];
 const EGZ = {};
@@ -494,22 +575,39 @@ function kaydet() {
   try { localStorage.setItem(ANAHTAR, JSON.stringify(durum)); } catch (e) { /* yer yoksa sessiz geç */ }
 }
 /* Bir egzersizin kaydı: ayarlanan süre, bildirim saati, gün gün tur sayıları, rekor. */
+const HEDEF_EN_AZ = 1, HEDEF_EN_COK = 50;
 function kayit(id) {
   const ex = EGZ[id];
   let k = durum.egz[id];
   if (!k || typeof k !== 'object') k = durum.egz[id] = {};
-  k.ayar = Object.assign({}, ex.varsayilan, k.ayar && typeof k.ayar === 'object' ? k.ayar : {});
+  k.ayar = Object.assign({}, ex.varsayilan || {}, k.ayar && typeof k.ayar === 'object' ? k.ayar : {});
   const s = ex.ayar;
-  let v = Math.round(Number(k.ayar[s.anahtar]));
-  if (!isFinite(v)) v = ex.varsayilan[s.anahtar];
-  k.ayar[s.anahtar] = Math.min(s.enCok, Math.max(s.enAz, v));
+  if (s) {
+    let v = Math.round(Number(k.ayar[s.anahtar]));
+    if (!isFinite(v)) v = ex.varsayilan[s.anahtar];
+    k.ayar[s.anahtar] = Math.min(s.enCok, Math.max(s.enAz, v));
+  }
   if (!k.bildirim || typeof k.bildirim !== 'object') k.bildirim = { acik: true, saat: '09:00' };
   k.bildirim.acik = k.bildirim.acik !== false;
   if (!/^\d{2}:\d{2}$/.test(String(k.bildirim.saat))) k.bildirim.saat = '09:00';
   if (!k.gunler || typeof k.gunler !== 'object') k.gunler = {};
+  let h = Math.round(Number(k.hedef));
+  if (!isFinite(h) || h < HEDEF_EN_AZ) h = ex.gunluk;
+  k.hedef = Math.min(HEDEF_EN_COK, h);
+  if (!k.hedefler || typeof k.hedefler !== 'object') {
+    // Her günün hedefi ayrıca saklanır; hedef sonradan değişirse geçmiş günlerin alevi bozulmaz.
+    k.hedefler = {};
+    Object.keys(k.gunler).forEach(g => { k.hedefler[g] = k.hedef; });
+  }
   if (typeof k.rekor !== 'number') k.rekor = 0;
   if (!Array.isArray(k.sonTurlar)) k.sonTurlar = [];
+  if (k.eklendi !== true && durum.eklenen.indexOf(id) >= 0) k.eklendi = true;
   return k;
+}
+/* Bir günün tur hedefi: o gün saklanan hedef, yoksa şimdiki hedef. */
+function gunHedefi(k, g) {
+  const h = k.hedefler ? k.hedefler[g] : undefined;
+  return typeof h === 'number' && h > 0 ? h : k.hedef;
 }
 const ekliMi = id => durum.eklenen.indexOf(id) >= 0;
 
@@ -524,23 +622,24 @@ function gunKaydir(g, n) {
 }
 function bugunTur(k) { return k.gunler[gunAnahtari()] || 0; }
 /* Seri: hedefin tamamlandığı art arda günler. Bugün henüz bitmediyse dünkü seri sürer. */
-function seriHesapla(k, hedef, bugun) {
+function seriHesapla(k, bugun) {
   bugun = bugun || gunAnahtari();
-  const tamam = g => (k.gunler[g] || 0) >= hedef;
+  const tamam = g => (k.gunler[g] || 0) >= gunHedefi(k, g);
   let g = tamam(bugun) ? bugun : gunKaydir(bugun, -1);
   let n = 0;
   while (tamam(g) && n < 100000) { n++; g = gunKaydir(g, -1); }
   return n;
 }
-function istatistik(k, hedef) {
-  const gunler = Object.keys(k.gunler).filter(g => k.gunler[g] >= hedef).sort();
+function istatistik(k) {
+  const gunler = Object.keys(k.gunler).filter(g => k.gunler[g] >= gunHedefi(k, g)).sort();
   let enUzun = 0, sira = 0, onceki = null;
   gunler.forEach(g => {
     sira = onceki && gunKaydir(onceki, 1) === g ? sira + 1 : 1;
     if (sira > enUzun) enUzun = sira;
     onceki = g;
   });
-  return { toplam: gunler.length, enUzun: enUzun };
+  const toplamTur = Object.keys(k.gunler).reduce((t, g) => t + (k.gunler[g] || 0), 0);
+  return { toplam: gunler.length, enUzun: enUzun, toplamTur: toplamTur };
 }
 function tarihYazi() {
   const d = new Date();
@@ -566,12 +665,12 @@ function hatirlaticilariGonder() {
   const bugun = gunAnahtari();
   const liste = durum.eklenen.map(id => {
     const ex = EGZ[id], k = kayit(id);
-    const tur = k.gunler[bugun] || 0;
-    const seri = seriHesapla(k, ex.gunluk, bugun);
+    const tur = k.gunler[bugun] || 0, hedef = gunHedefi(k, bugun);
+    const seri = seriHesapla(k, bugun);
     return {
-      id: id, baslik: ex.ad, saat: k.bildirim.saat, acik: k.bildirim.acik, hedef: ex.gunluk,
+      id: id, baslik: ex.ad, saat: k.bildirim.saat, acik: k.bildirim.acik, hedef: hedef,
       tarih: bugun, tur: tur, seri: seri,
-      seriSonGun: seri > 0 ? (tur >= ex.gunluk ? bugun : gunKaydir(bugun, -1)) : '',
+      seriSonGun: seri > 0 ? (tur >= hedef ? bugun : gunKaydir(bugun, -1)) : '',
     };
   });
   kopru('hatirlaticilar', JSON.stringify(liste));
@@ -725,16 +824,16 @@ function benimCiz() {
   }
   let biten = 0;
   kutu.innerHTML = durum.eklenen.map(id => {
-    const ex = EGZ[id], k = kayit(id), tur = k.gunler[bugun] || 0, tamam = tur >= ex.gunluk;
+    const ex = EGZ[id], k = kayit(id), tur = k.gunler[bugun] || 0, hedef = gunHedefi(k, bugun), tamam = tur >= hedef;
     if (tamam) biten++;
-    const seri = seriHesapla(k, ex.gunluk, bugun);
+    const seri = seriHesapla(k, bugun);
     const bilgi = tamam
       ? '<span class="tamam-yazi">Bugün tamam</span>'
       : (k.bildirim.acik ? IKON.zil + '<span>Her gün ' + k.bildirim.saat + '</span>' : IKON.zilYok + '<span>Bildirim kapalı</span>');
     return '<article class="kart benim' + (tamam ? ' tamam' : '') + (yeniEklenen === id ? ' yeni' : '') + '" data-id="' + id + '" data-eylem="detay">' +
       '<div class="kart-ust"><h3>' + ex.ad + '</h3>' + alevHtml(seri, tamam) + '</div>' +
-      '<div class="kart-alt"><div class="parcalar" aria-label="Bugün ' + tur + '/' + ex.gunluk + ' tur">' + parcalar(tur, ex.gunluk) + '</div>' +
-      '<span class="tur-sayi"><b>' + tur + '</b>/' + ex.gunluk + '</span>' +
+      '<div class="kart-alt"><div class="parcalar" aria-label="Bugün ' + tur + '/' + hedef + ' tur">' + parcalar(tur, hedef) + '</div>' +
+      '<span class="tur-sayi"><b>' + tur + '</b>/' + hedef + '</span>' +
       '<button class="btn-basla" data-eylem="calis" data-id="' + id + '">' + IKON.oynat + '<span>Başla</span></button></div>' +
       '<div class="kart-bilgi">' + bilgi + '</div>' +
       '</article>';
@@ -746,8 +845,11 @@ function benimCiz() {
 function tumCiz() {
   $('#tumEgzersizler').innerHTML = EGZERSIZLER.map(ex => {
     const ekli = ekliMi(ex.id);
+    const k = durum.egz[ex.id] ? kayit(ex.id) : null;
+    const a = k ? k.ayar : (ex.varsayilan || {}), hedef = k ? k.hedef : ex.gunluk;
+    const ozet = ex.ozet ? ex.ozet(a) : ex.adimlar.length + ' adım';
     return '<article class="kart satir" data-id="' + ex.id + '" data-eylem="detay">' +
-      '<div class="satir-yazi"><h3>' + ex.ad + '</h3><p>' + ex.adimlar.length + ' adım · Günde ' + ex.gunluk + ' kez</p></div>' +
+      '<div class="satir-yazi"><h3>' + ex.ad + '</h3><p>' + ozet + ' · Günde ' + hedef + ' kez</p></div>' +
       (ekli
         ? '<button class="btn-ekli" data-eylem="cikar" data-id="' + ex.id + '" aria-label="Ekli, çıkarmak için dokun">' + IKON.tik + 'Ekli</button>'
         : '<button class="btn-ekle" data-eylem="ekle" data-id="' + ex.id + '">' + IKON.arti + 'Ekle</button>') +
@@ -772,8 +874,15 @@ function hepsiniCiz() {
 /* ════════════════ Ekle / Çıkar ════════════════ */
 function ekle(id) {
   if (!EGZ[id]) return;
-  if (!ekliMi(id)) durum.eklenen.push(id);
   const k = kayit(id);
+  const ilkKez = !k.eklendi;
+  if (!ekliMi(id)) durum.eklenen.push(id);
+  k.eklendi = true;
+  if (ilkKez) {
+    // Yeni egzersizin bildirimi öteki egzersizlerinkiyle aynı saate kurulur; aynı saattekiler tek bildirimde gelir.
+    const ornek = durum.eklenen.filter(x => x !== id).map(x => kayit(x)).filter(x => x.bildirim.acik)[0];
+    if (ornek) k.bildirim.saat = ornek.bildirim.saat;
+  }
   yeniEklenen = id;
   kaydet();
   hatirlaticilariGonder();
@@ -820,23 +929,32 @@ function pencereKapat(hemen) {
 }
 function pencereCiz() {
   const id = P.id, ex = EGZ[id], k = kayit(id), a = k.ayar, ekli = ekliMi(id);
+  const bugun = gunAnahtari(), hedef = gunHedefi(k, bugun);
+  const serbest = ex.adimlar.some(st => st.serbest);
   let h = '<div class="tutamak"></div>' +
     '<div class="pencere-bas"><h2>' + ex.ad + '</h2><button class="ikon-btn" data-eylem="kapat-pencere" aria-label="Kapat">' + IKON.kapat + '</button></div>' +
-    '<div class="etiketler"><span>Günde ' + ex.gunluk + ' kez</span><span>' + ex.adimlar.length + ' adım</span><span>Bir tur ' + snKisa(turSuresi(ex, a)) + '</span></div>' +
-    '<h4>Yapılışı</h4><p class="giris">Günde ' + ex.gunluk + ' kez:</p>' +
-    '<ol class="yapilis">' + ex.yapilis(a).map((s, i) =>
-      '<li class="' + s.tur + '"><span class="no">' + (i + 1) + '</span><div><p>' + s.metin + '</p>' + (s.not ? '<p class="not">' + s.not + '</p>' : '') + '</div></li>'
+    '<div class="etiketler"><span>Günde ' + hedef + ' kez</span><span>' + ex.adimlar.length + ' adım</span><span>' +
+      (serbest ? 'Kendi hızında' : 'Bir tur ' + snKisa(turSuresi(ex, a))) + '</span></div>' +
+    '<h4>Yapılışı</h4><p class="giris">Günde ' + hedef + ' kez:</p>' +
+    '<ol class="yapilis">' + ex.yapilis(a).map((st, i) =>
+      '<li class="' + st.tur + '"><span class="no">' + (i + 1) + '</span><div><p>' + st.metin + '</p>' + (st.not ? '<p class="not">' + st.not + '</p>' : '') + '</div></li>'
     ).join('') + '</ol>' +
-    '<div class="bilgi-kutu">' + IKON.bilgi + '<p>Başla\'ya basınca süre dolan adım kendiliğinden bir sonrakine geçer; üç adım bitince bir tur sayılır. ' + ex.aciklama + '</p></div>';
+    '<div class="bilgi-kutu">' + IKON.bilgi + '<p>' + (serbest
+      ? 'Başla\'ya basınca sayaç ileri sayar. Adımı bitirince daireye ya da Sonraki adım\'a dokun; son adımda Bitti\'ye dokununca bir tur sayılır.'
+      : 'Başla\'ya basınca süre dolan adım kendiliğinden bir sonrakine geçer; son adım bitince bir tur sayılır.') +
+      (ex.aciklama ? ' ' + ex.aciklama : '') + '</p></div>' +
+    (ex.uyari ? '<div class="bilgi-kutu uyari-kutu">' + IKON.bilgi + '<p>' + ex.uyari + '</p></div>' : '');
   if (ekli) {
-    const seri = seriHesapla(k, ex.gunluk), ist = istatistik(k, ex.gunluk), bugunBitti = bugunTur(k) >= ex.gunluk;
+    const seri = seriHesapla(k, bugun), ist = istatistik(k), bugunBitti = (k.gunler[bugun] || 0) >= hedef;
     h += '<button class="ayar-satiri" data-eylem="bildirim" data-id="' + id + '"><span class="ikon">' + (k.bildirim.acik ? IKON.zil : IKON.zilYok) + '</span>' +
       '<span class="metin"><b>Günlük bildirim</b><small>' + (k.bildirim.acik ? 'Her gün saat ' + k.bildirim.saat : 'Kapalı') + '</small></span>' + IKON.ileri + '</button>' +
       '<div class="istatistik">' +
         '<div>' + alevHtml(seri, bugunBitti) + '<small>günlük seri</small></div>' +
         '<div><b>' + ist.enUzun + '</b><small>en uzun seri</small></div>' +
         '<div><b>' + ist.toplam + '</b><small>toplam gün</small></div>' +
-        '<div><b>' + (k.rekor ? sayiYaz(k.rekor) : '–') + '</b><small>rekor tutma (sn)</small></div>' +
+        (ex.rekor
+          ? '<div><b>' + (k.rekor ? sayiYaz(k.rekor) : '–') + '</b><small>' + ex.rekor.ad + '</small></div>'
+          : '<div><b>' + ist.toplamTur + '</b><small>toplam tur</small></div>') +
       '</div>';
   }
   h += '<div class="pencere-alt"><div class="pencere-butonlar">' +
@@ -852,7 +970,7 @@ function pencereCiz() {
 }
 
 /* ════════════════ Egzersiz ekranı ve sayaç ════════════════ */
-const C = { parla: false, acik: false, id: null, durum: 'bos', adimlar: [], ayar: null, t0: 0, idx: -1, sonKare: 0, raf: 0, aralik: 0, bekle: 0, bosta: 0, mesaj: '', baslamaZamani: 0 };
+const C = { parla: false, acik: false, id: null, durum: 'bos', adimlar: [], ayar: null, t0: 0, idx: -1, adimBas: 0, sureler: [], sonSureler: null, turMesaji: '', yeniRekor: false, sonKare: 0, raf: 0, aralik: 0, bekle: 0, bosta: 0, mesaj: '', baslamaZamani: 0 };
 const topEl = $('#top'), yayEl = $('#yay');
 
 function calismaAc(id) {
@@ -861,7 +979,7 @@ function calismaAc(id) {
   pencereKapat(true);
   tostKapat();
   if (C.acik && C.id !== id) calismaKapat(true);
-  C.acik = true; C.id = id; C.durum = 'bos'; C.mesaj = ''; C.idx = -1;
+  C.acik = true; C.id = id; C.durum = 'bos'; C.mesaj = ''; C.idx = -1; C.turMesaji = ''; C.yeniRekor = false; C.sonSureler = null;
   const el = $('#calisma');
   el.hidden = false;
   document.body.classList.add('kilitli');
@@ -903,7 +1021,7 @@ function calismaCiz() {
   const ex = EGZ[C.id];
   if (!ex) return;
   const k = kayit(C.id), a = k.ayar, bugun = gunAnahtari(), tur = k.gunler[bugun] || 0;
-  const tamam = tur >= ex.gunluk, seri = seriHesapla(k, ex.gunluk, bugun);
+  const hedef = gunHedefi(k, bugun), tamam = tur >= hedef, seri = seriHesapla(k, bugun);
   const calisiyor = C.durum === 'calisiyor';
   $('#cGeri').innerHTML = IKON.geri;
   $('#cBaslik').textContent = ex.ad;
@@ -913,46 +1031,87 @@ function calismaCiz() {
   $('#cSes').setAttribute('aria-label', durum.ses ? 'Sesli uyarıyı kapat' : 'Sesli uyarıyı aç');
   $('#cAlev').innerHTML = alevHtml(seri, tamam, C.parla ? 'parla' : '');
   C.parla = false;
-  $('#cBugun').innerHTML = 'Bugün <b>' + tur + '</b>/' + ex.gunluk + ' tur';
-  $('#cGunSayi').textContent = tur > ex.gunluk ? tur + ' tur (hedef ' + ex.gunluk + ')' : tur + '/' + ex.gunluk;
-  $('#cParcalar').innerHTML = parcalar(tur, ex.gunluk);
+  $('#cBugun').innerHTML = 'Bugün <b>' + tur + '</b>/' + hedef + ' tur';
+  $('#cGunSayi').textContent = tur > hedef ? tur + ' tur (hedef ' + hedef + ')' : tur + '/' + hedef;
+  $('#cParcalar').innerHTML = parcalar(tur, hedef);
   const ga = $('#cGeriAl');
   ga.hidden = tur <= 0;
   ga.disabled = calisiyor;
   ga.dataset.id = C.id;
   ga.innerHTML = IKON.geriAl + '<span>Turu geri al</span>';
-  $('#cAdimlar').innerHTML = ex.adimlar.map((s, i) =>
-    '<li data-tur="' + s.tur + '" class="' + (calisiyor ? (i < C.idx ? 'bitti' : i === C.idx ? 'simdi' : '') : '') + '">' +
-    '<span class="ad">' + (i + 1) + '. ' + s.ad + '</span><b>' + snKisa(calisiyor && C.ayar ? s.sure(C.ayar) : s.sure(a)) + '</b></li>'
-  ).join('');
-  const ay = ex.ayar, deger = a[ay.anahtar];
+  adimSeridiCiz();
+  let ayarHtml = '';
+  const ay = ex.ayar;
+  if (ay) {
+    const deger = a[ay.anahtar];
+    ayarHtml += ayarSatiri(ay.ad, ay.aciklama(a), 'ayar', snKisa(deger), deger <= ay.enAz, deger >= ay.enCok);
+  }
+  ayarHtml += ayarSatiri('Günlük hedef', 'Alevin yanması için günde yapılacak tur', 'hedef', hedef + ' tur', hedef <= HEDEF_EN_AZ, hedef >= HEDEF_EN_COK);
   const ayarEl = $('#cAyar');
   ayarEl.className = 'c-ayar' + (calisiyor ? ' kilit' : '');
-  ayarEl.innerHTML = '<span class="metin"><b>' + ay.ad + '</b><small>' + ay.aciklama(a) + '</small></span>' +
-    '<button class="sayac-btn" data-eylem="ayar-azalt" aria-label="Azalt"' + (deger <= ay.enAz ? ' disabled' : '') + '>−</button>' +
-    '<span class="deger">' + snKisa(deger) + '</span>' +
-    '<button class="sayac-btn" data-eylem="ayar-artir" aria-label="Artır"' + (deger >= ay.enCok ? ' disabled' : '') + '>+</button>';
-  const dg = $('#cDugme');
-  dg.innerHTML = calisiyor ? IKON.dur + '<span>Durdur</span>' : IKON.oynat + '<span>Başla</span>';
-  dg.className = 'btn genis ' + (calisiyor ? 'durdur' : 'birincil');
-  const m = mesaj(tur, ex.gunluk, seri);
+  ayarEl.innerHTML = ayarHtml;
+  dugmeleriCiz();
   const mEl = $('#cMesaj');
-  mEl.textContent = m;
-  mEl.classList.toggle('kutlama', C.mesaj === 'kutla');
-  if (!calisiyor) daireDurgun(tur, ex.gunluk);
+  mEl.textContent = mesaj(tur, hedef, seri);
+  mEl.classList.toggle('kutlama', !calisiyor && (C.mesaj === 'kutla' || C.yeniRekor));
+  if (!calisiyor) daireDurgun(tur, hedef);
   sesliCiz();
 }
+function ayarSatiri(ad, aciklama, anahtar, deger, enAzda, enCokta) {
+  return '<div class="ayar-satir"><span class="metin"><b>' + ad + '</b><small>' + aciklama + '</small></span>' +
+    '<button class="sayac-btn" data-eylem="' + anahtar + '-azalt" aria-label="' + ad + ' azalt"' + (enAzda ? ' disabled' : '') + '>−</button>' +
+    '<span class="deger">' + deger + '</span>' +
+    '<button class="sayac-btn" data-eylem="' + anahtar + '-artir" aria-label="' + ad + ' artır"' + (enCokta ? ' disabled' : '') + '>+</button></div>';
+}
+/* Dairenin altındaki adımlar: süreli adımda süre, serbest adımda ölçülen süre. */
+function adimSeridiCiz() {
+  const ex = EGZ[C.id], a = kayit(C.id).ayar, calisiyor = C.durum === 'calisiyor';
+  $('#cAdimlar').innerHTML = ex.adimlar.map((st, i) => {
+    let deger;
+    if (st.serbest) {
+      const olcum = calisiyor ? C.sureler[i] : (C.sonSureler ? C.sonSureler[i] : null);
+      deger = typeof olcum === 'number' ? snKisa(Math.round(olcum / 100) / 10) : 'serbest';
+    } else {
+      deger = snKisa(calisiyor && C.ayar ? st.sure(C.ayar) : st.sure(a));
+    }
+    return '<li data-tur="' + st.tur + '" class="' + (calisiyor ? (i < C.idx ? 'bitti' : i === C.idx ? 'simdi' : '') : '') + '">' +
+      '<span class="ad">' + (i + 1) + '. ' + st.ad + '</span><b>' + deger + '</b></li>';
+  }).join('');
+}
+/* Alttaki düğmeler: Başla; süreli adımda Durdur; serbest adımda Durdur + Sonraki adım/Bitti. */
+function dugmeleriCiz() {
+  const dg = $('#cDugme'), dd = $('#cDurdur');
+  const calisiyor = C.durum === 'calisiyor';
+  const st = calisiyor ? C.adimlar[C.idx] : null;
+  if (st && st.ms == null) {
+    const son = C.idx === C.adimlar.length - 1;
+    dg.innerHTML = son ? IKON.tik + '<span>Bitti</span>' : '<span>Sonraki adım</span>' + IKON.ileri;
+    dg.className = 'btn genis birincil';
+    dd.innerHTML = IKON.dur + '<span>Durdur</span>';
+    dd.hidden = false;
+  } else {
+    dg.innerHTML = calisiyor ? IKON.dur + '<span>Durdur</span>' : IKON.oynat + '<span>Başla</span>';
+    dg.className = 'btn genis ' + (calisiyor ? 'durdur' : 'birincil');
+    dd.hidden = true;
+  }
+}
 function mesaj(tur, hedef, seri) {
-  if (C.durum === 'calisiyor') return 'Durdurursan bu tur sayılmaz.';
+  if (C.durum === 'calisiyor') {
+    const st = C.adimlar[C.idx];
+    return st && st.ms == null ? 'Adımı bitirince daireye dokun.' : 'Durdurursan bu tur sayılmaz.';
+  }
   if (C.mesaj === 'durdu') return 'Tur durduruldu, sayılmadı.';
   if (C.mesaj === 'arka') return 'Uygulamadan çıkıldığı için tur yarıda kaldı, sayılmadı.';
   if (C.mesaj === 'geri') return 'Bir tur geri alındı.';
-  if (C.mesaj === 'kutla') return 'Bugünkü ' + hedef + ' tur tamam. Alevin yandı: ' + seri + ' günlük seri!';
+  const ek = C.turMesaji ? C.turMesaji + ' ' : '';
+  if (C.mesaj === 'kutla') return ek + 'Bugünkü ' + hedef + ' tur tamam. Alevin yandı: ' + seri + ' günlük seri!';
+  if (ek) return ek.trim();
   if (tur >= hedef) return 'Bugünkü ' + hedef + ' tur tamam. İstersen fazladan tur yapabilirsin.';
   return '';
 }
 function daireDurgun(tur, hedef) {
   const d = $('#daire');
+  $('#dUst').classList.remove('uzun');
   yayEl.style.opacity = '0';
   yayEl.style.strokeDashoffset = '100';
   if (C.durum === 'bitti') {
@@ -980,15 +1139,17 @@ function turBaslat() {
   const ex = EGZ[C.id], k = kayit(C.id);
   temizle();
   C.ayar = Object.assign({}, k.ayar);
-  C.adimlar = ex.adimlar.map(s => ({ tur: s.tur, ad: s.ad, ms: Math.max(500, Math.round(s.sure(C.ayar) * 1000)) }));
-  C.durum = 'calisiyor'; C.idx = -1; C.mesaj = '';
-  C.t0 = simdi(); C.sonKare = C.t0; C.baslamaZamani = Date.now();
+  C.adimlar = ex.adimlar.map(st => ({ tur: st.tur, ad: st.ad, ms: st.serbest ? null : Math.max(500, Math.round(st.sure(C.ayar) * 1000)) }));
+  C.sureler = [];
+  C.durum = 'calisiyor'; C.idx = 0; C.mesaj = ''; C.turMesaji = ''; C.yeniRekor = false;
+  C.t0 = simdi(); C.adimBas = C.t0; C.sonKare = C.t0; C.baslamaZamani = Date.now();
   sesHazirla();
   ekranAcik(true);
   clearTimeout(C.bosta);
   calismaCiz();
   dinlemeyiGuncelle();
   yayEl.style.opacity = '1';
+  adimBasladi(0);
   adimla();
   C.aralik = setInterval(adimla, 200);
   const dongu = () => { adimla(); if (C.durum === 'calisiyor') C.raf = requestAnimationFrame(dongu); };
@@ -1000,45 +1161,82 @@ function adimla() {
   // Uygulama bir süre durdurulduysa (arka plan) tur geçersiz sayılır.
   if (t - C.sonKare > 2500) { turDurdur('arka'); return; }
   C.sonKare = t;
-  const gecen = t - C.t0;
-  let bas = 0, i = 0;
-  while (i < C.adimlar.length && gecen >= bas + C.adimlar[i].ms) { bas += C.adimlar[i].ms; i++; }
-  if (i >= C.adimlar.length) { turBitti(); return; }
-  if (i !== C.idx) adimBasladi(i);
-  const s = C.adimlar[i], icinde = gecen - bas, oran = Math.min(1, Math.max(0, icinde / s.ms));
-  const olcek = s.tur === 'al' ? 0.56 + 0.44 * yumusak(oran) : s.tur === 'ver' ? 1 - 0.44 * yumusak(oran) : 1;
+  // Süreli adımlar dolunca kendiliğinden geçer; serbest adım dokununca geçer (sonrakiAdim).
+  while (C.idx < C.adimlar.length) {
+    const st = C.adimlar[C.idx];
+    if (st.ms == null || t - C.adimBas < st.ms) break;
+    C.sureler[C.idx] = st.ms;
+    C.adimBas += st.ms;
+    if (C.idx + 1 >= C.adimlar.length) { C.idx++; break; }
+    adimBasladi(C.idx + 1);
+  }
+  if (C.idx >= C.adimlar.length) { turBitti(); return; }
+  const st = C.adimlar[C.idx], icinde = Math.max(0, t - C.adimBas);
+  let oran, olcek, sn;
+  if (st.ms != null) {
+    oran = Math.min(1, icinde / st.ms);
+    olcek = st.tur === 'al' ? 0.56 + 0.44 * yumusak(oran) : st.tur === 'ver' ? 1 - 0.44 * yumusak(oran) : 1;
+    sn = String(Math.max(1, Math.ceil((st.ms - icinde) / 1000)));
+  } else {
+    oran = (icinde % 60000) / 60000; // halka dakikada bir tur döner
+    // Süre belli olmadığı için daire yavaşça büyür ya da küçülür (uzun tıslamada çok küçülmez).
+    olcek = st.tur === 'al' ? 0.56 + 0.44 * (1 - Math.exp(-icinde / 1800))
+          : st.tur === 'ver' ? 1 - 0.32 * (1 - Math.exp(-icinde / 10000)) : 1;
+    sn = sureYaz(icinde);
+  }
   topEl.style.transform = 'scale(' + olcek.toFixed(4) + ')';
   yayEl.style.strokeDashoffset = (100 - oran * 100).toFixed(2);
-  const sn = String(Math.max(1, Math.ceil((s.ms - icinde) / 1000)));
   const sayi = $('#dSayi');
   if (sayi.textContent !== sn) sayi.textContent = sn;
 }
+/* İleri sayan sayaç: 7 → "7", 65 sn → "1:05". */
+function sureYaz(ms) {
+  const sn = Math.floor(ms / 1000);
+  return sn < 60 ? String(sn) : Math.floor(sn / 60) + ':' + iki(sn % 60);
+}
+/* Serbest adımı bitir: daireye ya da Sonraki adım/Bitti düğmesine dokununca. */
+function sonrakiAdim() {
+  if (C.durum !== 'calisiyor') return;
+  const st = C.adimlar[C.idx];
+  if (!st || st.ms != null) return;
+  const t = simdi();
+  if (t - C.adimBas < 400) return; // yanlışlıkla çift dokunmaya karşı
+  C.sureler[C.idx] = t - C.adimBas;
+  C.adimBas = t;
+  if (C.idx + 1 >= C.adimlar.length) { C.idx++; turBitti(); return; }
+  adimBasladi(C.idx + 1);
+  adimla();
+}
 function adimBasladi(i) {
   C.idx = i;
-  const s = C.adimlar[i], d = $('#daire');
-  d.dataset.adim = s.tur;
-  d.setAttribute('aria-label', s.ad);
-  $('#dUst').textContent = s.ad;
-  $('#dAlt').textContent = 'Adım ' + (i + 1) + '/' + C.adimlar.length;
-  $$('#cAdimlar li').forEach((li, j) => {
-    li.classList.toggle('simdi', j === i);
-    li.classList.toggle('bitti', j < i);
-  });
-  uyar(s.tur);
+  const st = C.adimlar[i], d = $('#daire');
+  d.dataset.adim = st.tur;
+  d.setAttribute('aria-label', st.ms == null ? st.ad + ', bitince dokun' : st.ad);
+  $('#dUst').textContent = st.ad;
+  $('#dUst').classList.toggle('uzun', st.ad.length > 10);
+  $('#dAlt').textContent = st.ms == null ? 'Bitince dokun' : 'Adım ' + (i + 1) + '/' + C.adimlar.length;
+  adimSeridiCiz();
+  dugmeleriCiz();
+  $('#cMesaj').textContent = mesaj(0, 0, 0);
+  uyar(st.tur);
 }
 function turBitti() {
   temizle();
   const ex = EGZ[C.id], k = kayit(C.id), bugun = gunAnahtari();
   const once = k.gunler[bugun] || 0;
   k.gunler[bugun] = once + 1;
-  const tutulan = C.ayar ? C.ayar[ex.ayar.anahtar] : 0;
+  k.hedefler[bugun] = k.hedef;
+  const deger = ex.rekor ? Math.round(ex.rekor.deger(C.ayar || k.ayar, C.sureler) * 10) / 10 : 0;
   // Geri alınabilsin diye bugünkü turlar sırayla saklanır (rekoru da geri çevirmek için).
   k.sonTurlar = k.sonTurlar.filter(t => t && t.gun === bugun).slice(-49);
-  k.sonTurlar.push({ gun: bugun, tut: tutulan, oncekiRekor: k.rekor });
-  if (ex.ayar.anahtar === 'tut' && tutulan > k.rekor) k.rekor = tutulan;
+  k.sonTurlar.push({ gun: bugun, deger: deger, oncekiRekor: k.rekor });
+  C.yeniRekor = !!(ex.rekor && ex.rekor.mesaj && k.rekor > 0 && deger > k.rekor);
+  if (ex.rekor && deger > k.rekor) k.rekor = deger;
+  C.turMesaji = ex.rekor && ex.rekor.mesaj ? ex.rekor.mesaj(deger) + (C.yeniRekor ? ' Yeni rekor!' : '') : '';
+  C.sonSureler = C.sureler.slice();
   kaydet();
   C.durum = 'bitti'; C.idx = -1;
-  C.mesaj = once + 1 === ex.gunluk ? 'kutla' : '';
+  C.mesaj = once + 1 === k.hedef ? 'kutla' : '';
   C.parla = C.mesaj === 'kutla';
   uyar('bitti');
   hatirlaticilariGonder();
@@ -1052,7 +1250,7 @@ function turBitti() {
 }
 function turDurdur(neden) {
   temizle();
-  C.durum = 'bos'; C.idx = -1; C.mesaj = neden || '';
+  C.durum = 'bos'; C.idx = -1; C.mesaj = neden || ''; C.turMesaji = ''; C.yeniRekor = false;
   if (C.acik) calismaCiz();
   bostaSay();
   dinlemeyiGuncelle();
@@ -1060,13 +1258,31 @@ function turDurdur(neden) {
 function ayarDegis(fark) {
   if (!C.acik || C.durum === 'calisiyor') return;
   const ex = EGZ[C.id], k = kayit(C.id), ay = ex.ayar;
+  if (!ay) return;
   const yeni = Math.min(ay.enCok, Math.max(ay.enAz, k.ayar[ay.anahtar] + fark * ay.adim));
   if (yeni === k.ayar[ay.anahtar]) return;
   k.ayar[ay.anahtar] = yeni;
   if (C.durum === 'bitti') { clearTimeout(C.bekle); C.durum = 'bos'; }
-  C.mesaj = '';
+  C.mesaj = ''; C.turMesaji = ''; C.yeniRekor = false;
   kaydet();
   calismaCiz();
+  ekranAcik(true);
+  bostaSay();
+}
+/* Günlük hedefi değiştir: bugünün hedefi de değişir, geçmiş günlerinki aynı kalır. */
+function hedefDegis(fark) {
+  if (!C.acik || C.durum === 'calisiyor') return;
+  const k = kayit(C.id);
+  const yeni = Math.min(HEDEF_EN_COK, Math.max(HEDEF_EN_AZ, k.hedef + fark));
+  if (yeni === k.hedef) return;
+  k.hedef = yeni;
+  k.hedefler[gunAnahtari()] = yeni;
+  if (C.durum === 'bitti') { clearTimeout(C.bekle); C.durum = 'bos'; }
+  C.mesaj = ''; C.turMesaji = ''; C.yeniRekor = false;
+  kaydet();
+  hatirlaticilariGonder();
+  calismaCiz();
+  anaCiz();
   ekranAcik(true);
   bostaSay();
 }
@@ -1074,21 +1290,22 @@ function ayarDegis(fark) {
 /* Turu geri al: bugünkü son turu siler (yanlışlıkla sayılan ya da düzgün yapılamayan tur için). */
 function turGeriAl(id) {
   if (!EGZ[id] || (C.acik && C.id === id && C.durum === 'calisiyor')) return;
-  const ex = EGZ[id], k = kayit(id), bugun = gunAnahtari();
+  const k = kayit(id), bugun = gunAnahtari();
   const n = k.gunler[bugun] || 0;
   if (n <= 0) return;
   if (n === 1) delete k.gunler[bugun]; else k.gunler[bugun] = n - 1;
   k.sonTurlar = k.sonTurlar.filter(t => t && t.gun === bugun);
   const t = k.sonTurlar.length ? k.sonTurlar.pop() : null;
-  if (t && typeof t.oncekiRekor === 'number' && t.tut > t.oncekiRekor && k.rekor === t.tut) k.rekor = t.oncekiRekor;
+  const td = t ? (typeof t.deger === 'number' ? t.deger : t.tut) : null;
+  if (t && typeof t.oncekiRekor === 'number' && td > t.oncekiRekor && k.rekor === td) k.rekor = t.oncekiRekor;
   kaydet();
   if (C.acik && C.id === id) {
     if (C.durum === 'bitti') { clearTimeout(C.bekle); C.durum = 'bos'; }
-    C.mesaj = 'geri';
+    C.mesaj = 'geri'; C.turMesaji = ''; C.yeniRekor = false;
   }
   hatirlaticilariGonder();
   hepsiniCiz();
-  tost('Bir tur geri alındı. Bugün ' + (n - 1) + '/' + ex.gunluk + '.', { ad: 'Vazgeç', fn: () => turYinele(id, t, bugun) });
+  tost('Bir tur geri alındı. Bugün ' + (n - 1) + '/' + gunHedefi(k, bugun) + '.', { ad: 'Vazgeç', fn: () => turYinele(id, t, bugun) });
 }
 /* Vazgeç: geri alınan turu yerine koyar. */
 function turYinele(id, t, gun) {
@@ -1097,7 +1314,8 @@ function turYinele(id, t, gun) {
   k.gunler[gun] = (k.gunler[gun] || 0) + 1;
   if (t) {
     k.sonTurlar.push(t);
-    if (t.tut > k.rekor) k.rekor = t.tut;
+    const td = typeof t.deger === 'number' ? t.deger : t.tut;
+    if (td > k.rekor) k.rekor = td;
   }
   kaydet();
   if (C.acik && C.id === id && C.mesaj === 'geri') C.mesaj = '';
@@ -1139,7 +1357,7 @@ function bildirimDiyalogCiz() {
   $('#diyalog').innerHTML = '<h3>Günlük bildirim</h3><p>' + ex.ad + '</p>' +
     '<label class="anahtar-satir"><span>Her gün hatırlat</span><input type="checkbox" class="anahtar" id="bAcik"' + (acik ? ' checked' : '') + '></label>' +
     '<div class="saat-kutu' + (acik ? '' : ' pasif') + '"><input type="time" class="saat-girdi" id="bSaat" value="' + k.bildirim.saat + '" aria-label="Bildirim saati"' + (acik ? '' : ' disabled') + '></div>' +
-    '<p class="not">Saate dokunup değiştirebilirsin. O günün ' + ex.gunluk + ' turunu bu saatten önce bitirdiysen bildirim gelmez.</p>' +
+    '<p class="not">Saate dokunup değiştirebilirsin. O günün ' + gunHedefi(k, gunAnahtari()) + ' turunu bu saatten önce bitirdiysen bildirim gelmez. Aynı saatteki egzersizlerin hatırlatması tek bildirimde gelir.</p>' +
     (acik && izinDurumu() === 'kapali'
       ? '<div class="uyari">' + IKON.zilYok + '<span>Bildirim izni kapalı; hatırlatma gelmez.</span><button class="kucuk-btn" data-eylem="izin-iste">İzin ver</button></div>'
       : '') +
@@ -1287,11 +1505,17 @@ document.addEventListener('click', e => {
     }
     case 'kapat-pencere': pencereKapat(); break;
     case 'kapat-calisma': calismaKapat(); break;
-    case 'daire': if (C.durum !== 'calisiyor') turBaslat(); break;
+    case 'daire': if (C.durum !== 'calisiyor') turBaslat(); else sonrakiAdim(); break;
     case 'basla-durdur':
-      if (C.durum === 'calisiyor') { if (Date.now() - C.baslamaZamani > 600) turDurdur('durdu'); }
-      else turBaslat();
+      if (C.durum === 'calisiyor') {
+        const st = C.adimlar[C.idx];
+        if (st && st.ms == null) sonrakiAdim();
+        else if (Date.now() - C.baslamaZamani > 600) turDurdur('durdu');
+      } else turBaslat();
       break;
+    case 'durdur': if (C.durum === 'calisiyor') turDurdur('durdu'); break;
+    case 'hedef-azalt': hedefDegis(-1); break;
+    case 'hedef-artir': hedefDegis(1); break;
     case 'ayar-azalt': ayarDegis(-1); break;
     case 'tur-geri': turGeriAl(id || C.id); break;
     case 'sesli':
@@ -1343,9 +1567,13 @@ window.nefesGeri = function () {
   return false;
 };
 window.nefesAc = function (id) {
-  if (!EGZ[id]) return;
   diyalogKapat();
   if (sekme !== 'egzersizler') sekmeSec('egzersizler');
+  if (!EGZ[id]) { // toplu bildirim: ana sayfayı göster
+    pencereKapat(true);
+    if (C.acik && C.durum !== 'calisiyor') calismaKapat(true);
+    return;
+  }
   if (ekliMi(id)) { if (!(C.acik && C.id === id)) calismaAc(id); }
   else pencereAc(id);
 };
