@@ -9,6 +9,8 @@ Ses teknikleri için egzersiz uygulaması. SRA Atölye.
   Süresi olmayan (serbest) adımlarda sayaç ileri sayar; adım bitince daireye ya da **Sonraki adım**/**Bitti**'ye dokunulur.
   Patlak Lastik'te tıslama, Diyafram Nefesi'nde verme süresi kaydedilir; en uzunu rekor olur.
 - Günlük tur hedefi her egzersizin ekranından değiştirilir (geçmiş günlerin hedefi aynı kalır).
+- **Merdiven** sekmesi: haftalara göre egzersizler. Hafta kutusuna dokununca aşağı açılır, o haftanın egzersizleri numaralı sırayla görünür.
+  Yeni hafta `index.html` içindeki `MERDIVEN` listesine eklenir.
   Yanlış sayılan bir tur, egzersiz ekranındaki **Turu geri al** ile silinir (hemen ardından **Vazgeç** ile geri getirilebilir).
   **Sesle başlat** açıksa egzersiz ekranındayken “Başla” demek yeter. Mikrofon yalnızca o ekranda ve tur başlamadan önce dinler;
   tanımayı telefonun ses tanıma hizmeti yapar (Türkçe çevrimdışı paketi yüklü değilse internet gerekebilir).

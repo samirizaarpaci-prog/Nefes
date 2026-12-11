@@ -132,6 +132,31 @@ h1{font-size:26px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
 .alev.parla svg{animation:parla 1.2s cubic-bezier(.2,.8,.2,1)}
 @keyframes parla{0%{transform:scale(1)}25%{transform:scale(1.5) rotate(-7deg);filter:drop-shadow(0 0 9px rgba(255,120,50,.85))}55%{transform:scale(.94)}100%{transform:scale(1)}}
 
+/* ══════════════ Merdiven ══════════════ */
+.hafta{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:18px;box-shadow:var(--golge);overflow:hidden;transition:background-color .3s,border-color .3s}
+.hafta-bas{width:100%;display:flex;align-items:center;gap:12px;padding:16px 16px 16px 18px;text-align:left;transition:background-color .15s}
+.hafta-bas:active{background:var(--yuzey2)}
+.hafta-ad{flex:1;min-width:0;display:flex;flex-direction:column}
+.hafta-ad b{font-size:17px;font-weight:750;letter-spacing:-.01em}
+.hafta-ad small{font-size:13px;color:var(--yazi2);margin-top:2px}
+.hafta-bas > svg{width:22px;height:22px;color:var(--yazi2);flex:none;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.hafta.acik .hafta-bas > svg{transform:rotate(180deg)}
+.hafta-ic{display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s cubic-bezier(.2,.8,.2,1)}
+.hafta.acik .hafta-ic{grid-template-rows:1fr}
+.hafta-ic > div{overflow:hidden;min-height:0}
+.hafta:not(.acik) .hafta-ic{visibility:hidden;transition:grid-template-rows .34s cubic-bezier(.2,.8,.2,1),visibility 0s .34s}
+.m-liste{list-style:none;border-top:1px solid var(--cizgi);padding:6px 0}
+.m-oge{width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;text-align:left;transition:background-color .15s}
+.m-oge:active{background:var(--yuzey2)}
+.m-no{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--vurgu-zemin);color:var(--vurgu);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.m-yazi{flex:1;min-width:0;display:flex;flex-direction:column}
+.m-yazi b{font-size:15.5px;font-weight:680}
+.m-yazi small{font-size:12.5px;color:var(--yazi2);margin-top:1px}
+.m-oge > svg{width:18px;height:18px;color:var(--yazi3);flex:none}
+.m-durum{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:700;color:var(--yazi2);font-variant-numeric:tabular-nums}
+.m-durum.tamam{color:var(--vurgu)}
+.m-durum svg{width:14px;height:14px}
+
 /* ══════════════ Alt sekmeler ══════════════ */
 .sekmeler{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;gap:6px;padding:7px 16px 9px;background:var(--nav);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--cizgi);transition:background-color .3s}
 .sekme{flex:1;max-width:190px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px 0;color:var(--yazi3);font-size:12.5px;font-weight:650;text-align:center}
@@ -374,6 +399,8 @@ label.ayar-sira{cursor:pointer}
     </section>
   </div>
 
+  <div id="sayfa-merdiven" class="sayfa" hidden></div>
+
   <div id="sayfa-ayarlar" class="sayfa" hidden></div>
 </div>
 
@@ -433,6 +460,8 @@ const GUNLER = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma'
 const cizgi = (ic, ek) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (ek || '') + '>' + ic + '</svg>';
 const IKON = {
   ruzgar: cizgi('<path d="M3 8h10a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h7"/>'),
+  merdiven: cizgi('<path d="M3 20h5v-5h5v-5h5V5h3"/>'),
+  asagi: cizgi('<path d="M6 9l6 6 6-6"/>'),
   ayar: cizgi('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
   oynat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.2 5.3c0-.8.9-1.3 1.6-.9l9.2 5.9c.6.4.6 1.4 0 1.8l-9.2 5.9c-.7.4-1.6-.1-1.6-.9z"/></svg>',
   dur: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="6.5" y="6.5" width="11" height="11" rx="2.2"/></svg>',
@@ -553,6 +582,12 @@ const EGZERSIZLER = [
 const EGZ = {};
 EGZERSIZLER.forEach(e => { EGZ[e.id] = e; });
 
+/* ════════════════ Merdiven: haftalara göre egzersizler ════════════════
+   Yeni hafta eklemek için bu listeye bir kayıt eklemek yeter; egzersizler bu sırayla görünür. */
+const MERDIVEN = [
+  { ad: '1. Hafta', egzersizler: ['diyafram', 'patlak-lastik', '4-7-8', '5-5-5'] },
+];
+
 /* ════════════════ Kayıt (telefonda saklanır) ════════════════ */
 const ANAHTAR = 'nefes.durum.v1';
 const durum = yukle();
@@ -567,6 +602,7 @@ function yukle() {
     ses: d.ses !== false,
     titresim: d.titresim !== false,
     sesliKomut: d.sesliKomut === true,
+    acikHaftalar: Array.isArray(d.acikHaftalar) ? d.acikHaftalar.filter(n => typeof n === 'number') : [],
     eklenen: Array.isArray(d.eklenen) ? d.eklenen.filter((id, i, l) => EGZ[id] && l.indexOf(id) === i) : [],
     egz: d.egz && typeof d.egz === 'object' ? d.egz : {},
   };
@@ -793,17 +829,17 @@ function parcalar(n, hedef) {
 function turSuresi(ex, a) { return ex.adimlar.reduce((t, s) => t + s.sure(a), 0); }
 
 function sekmeleriCiz() {
-  $('#sekmeler').innerHTML = [['egzersizler', 'Egzersizler', IKON.ruzgar], ['ayarlar', 'Ayarlar', IKON.ayar]].map(s =>
+  $('#sekmeler').innerHTML = [['egzersizler', 'Egzersizler', IKON.ruzgar], ['merdiven', 'Merdiven', IKON.merdiven], ['ayarlar', 'Ayarlar', IKON.ayar]].map(s =>
     '<button class="sekme" role="tab" data-eylem="sekme" data-sekme="' + s[0] + '" aria-selected="' + (sekme === s[0]) + '"><span class="ikon-kap">' + s[2] + '</span><span>' + s[1] + '</span></button>'
   ).join('');
 }
 function sekmeSec(s) {
   if (sekme === s) return;
   sekme = s;
-  $('#sayfa-egzersizler').hidden = s !== 'egzersizler';
-  $('#sayfa-ayarlar').hidden = s !== 'ayarlar';
+  ['egzersizler', 'merdiven', 'ayarlar'].forEach(ad => { $('#sayfa-' + ad).hidden = s !== ad; });
   sekmeleriCiz();
   if (s === 'ayarlar') ayarlarCiz();
+  if (s === 'merdiven') merdivenCiz();
   window.scrollTo(0, 0);
 }
 
@@ -862,6 +898,46 @@ function anaCiz() {
   izinBandiCiz();
   benimCiz();
   tumCiz();
+  if (sekme === 'merdiven') merdivenCiz();
+}
+
+/* ════════════════ Merdiven sekmesi ════════════════
+   Her hafta bir kutu; dokununca aşağı açılır, o haftanın egzersizleri numaralı sırayla görünür. */
+function merdivenCiz() {
+  const kutu = $('#sayfa-merdiven');
+  if (!kutu) return;
+  const bugun = gunAnahtari();
+  kutu.innerHTML = '<section class="bolum"><div class="bolum-bas"><h2>Merdiven</h2></div><div class="liste">' +
+    MERDIVEN.map((hafta, n) => {
+      const acik = durum.acikHaftalar.indexOf(n) >= 0;
+      const ogeler = hafta.egzersizler.filter(id => EGZ[id]).map((id, i) => {
+        const ex = EGZ[id];
+        const a = durum.egz[id] ? kayit(id).ayar : (ex.varsayilan || {});
+        let sag = '';
+        if (ekliMi(id)) {
+          const k = kayit(id), tur = k.gunler[bugun] || 0, hedef = gunHedefi(k, bugun), bitti = tur >= hedef;
+          sag = '<span class="m-durum' + (bitti ? ' tamam' : '') + '">' + (bitti ? IKON.tik : '') + tur + '/' + hedef + '</span>';
+        }
+        return '<li><button class="m-oge" data-eylem="detay" data-id="' + id + '">' +
+          '<span class="m-no">' + (i + 1) + '</span>' +
+          '<span class="m-yazi"><b>' + ex.ad + '</b><small>' + (ex.ozet ? ex.ozet(a) : ex.adimlar.length + ' adım') + '</small></span>' +
+          sag + IKON.ileri + '</button></li>';
+      }).join('');
+      return '<div class="hafta' + (acik ? ' acik' : '') + '">' +
+        '<button class="hafta-bas" data-eylem="hafta" data-hafta="' + n + '" aria-expanded="' + acik + '">' +
+        '<span class="hafta-ad"><b>' + hafta.ad + '</b><small>' + hafta.egzersizler.length + ' egzersiz</small></span>' + IKON.asagi + '</button>' +
+        '<div class="hafta-ic"><div><ol class="m-liste">' + ogeler + '</ol></div></div></div>';
+    }).join('') + '</div></section>';
+}
+function haftaAcKapa(n) {
+  const i = durum.acikHaftalar.indexOf(n);
+  const acilsin = i < 0;
+  if (acilsin) durum.acikHaftalar.push(n); else durum.acikHaftalar.splice(i, 1);
+  kaydet();
+  const kart = $$('#sayfa-merdiven .hafta')[n];
+  if (!kart) { merdivenCiz(); return; }
+  kart.classList.toggle('acik', acilsin);
+  kart.querySelector('.hafta-bas').setAttribute('aria-expanded', String(acilsin));
 }
 function hepsiniCiz() {
   anaCiz();
@@ -998,6 +1074,7 @@ function calismaKapat(hemen) {
   C.acik = false; C.durum = 'bos';
   ekranAcik(false);
   dinlemeyiGuncelle();
+  tostKapat(); // egzersiz ekranının üstte duran kısa yazısı ana sayfada kalmasın
   const el = $('#calisma');
   el.classList.remove('acik');
   if (!P.acik) document.body.classList.remove('kilitli');
@@ -1532,6 +1609,7 @@ document.addEventListener('click', e => {
       tost(durum.ses ? 'Sesli uyarı açık.' : 'Sesli uyarı kapalı.');
       break;
     case 'sekme': sekmeSec(el.dataset.sekme); break;
+    case 'hafta': haftaAcKapa(Number(el.dataset.hafta)); break;
     case 'tema': temaSec(el.dataset.tema); break;
     case 'izin-iste': kopru('bildirimIzniIste'); break;
     case 'kesin-alarm': kopru('kesinAlarmAyari'); break;
