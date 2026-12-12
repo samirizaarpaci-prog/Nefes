@@ -51,7 +51,7 @@ body{
 }
 body.kilitli{overflow:hidden}
 /* Arka plan: küçük beşgenlerden oluşan hafif desen (Kahire döşemesi). Yukarıdan aşağı biraz solar. */
-body::before,.calisma::before{
+body::before,.calisma::before,.katman::before{
   content:"";position:fixed;top:0;left:0;right:0;bottom:0;z-index:-1;pointer-events:none;
   background-image:var(--desen);background-size:var(--desen-boyut,48px) var(--desen-boyut,48px);background-position:center top;
   -webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.6) 55%,rgba(0,0,0,.38) 100%);
@@ -302,6 +302,67 @@ body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
 .c-alt #cDugme{flex:1;min-width:0}
 .c-alt .btn{height:56px;font-size:17px;border-radius:18px}
 
+/* ══════════════ Hesabım (isteğe bağlı üyelik) ══════════════ */
+.katman{position:fixed;top:0;left:0;right:0;bottom:0;z-index:45;background:var(--zemin);display:flex;flex-direction:column;opacity:0;transform:translateY(18px);transition:opacity .25s,transform .32s cubic-bezier(.2,.8,.2,1),background-color .3s;isolation:isolate}
+.katman.acik{opacity:1;transform:none}
+.katman::before{position:absolute}
+.k-govde{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 16px 32px;max-width:560px;width:100%;margin:0 auto}
+.k-govde > * + *{margin-top:12px}
+.hesap-kart{display:flex;align-items:center;gap:12px;background:var(--yuzey);border-radius:18px;box-shadow:inset 0 0 0 1px var(--cizgi),var(--golge);padding:14px 14px 14px 16px}
+.avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--vurgu);color:var(--vurgu-ust);font-weight:800;font-size:17px;flex:none;letter-spacing:.02em}
+.avatar.bos{background:var(--vurgu-zemin);color:var(--vurgu)}
+.avatar svg{width:24px;height:24px}
+.hesap-kim{flex:1;min-width:0;display:flex;flex-direction:column}
+.hesap-kim b{font-size:16.5px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hesap-kim span{font-size:13.5px;color:var(--yazi2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hesap-sira .metin small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rozet svg{width:13px;height:13px;display:inline-block;vertical-align:-2px;margin-right:3px}
+.rozet.uyarili{background:var(--tehlike-z);color:var(--tehlike)}
+.not-kutu{background:var(--vurgu-zemin);border-radius:18px;padding:14px 16px}
+.not-kutu h3{font-size:16px;font-weight:750}
+.not-kutu p{font-size:14px;color:var(--yazi2);margin-top:4px}
+.sira-btn{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn.kucuk{height:42px;font-size:14.5px;border-radius:13px;padding:0 14px}
+.btn.kucuk svg{width:18px;height:18px}
+.h-ipucu{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--yazi2);padding:2px 4px}
+.h-ipucu svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--yazi3)}
+.form-kart{background:var(--yuzey);border-radius:18px;box-shadow:inset 0 0 0 1px var(--cizgi),var(--golge);padding:16px;display:grid;gap:14px}
+.form-kart > .soru{font-weight:700}
+.secim-cubugu{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--yuzey);box-shadow:inset 0 0 0 1px var(--cizgi)}
+.secim-cubugu button{height:42px;border-radius:11px;font-weight:700;font-size:15px;color:var(--yazi2);text-align:center;transition:background-color .2s,color .2s}
+.secim-cubugu button[aria-pressed="true"]{background:var(--vurgu-zemin);color:var(--vurgu);box-shadow:inset 0 0 0 1.5px var(--vurgu-cizgi)}
+.alan{display:grid;gap:6px}
+.alan > label{font-size:13.5px;font-weight:650;color:var(--yazi2);padding:0 2px}
+.alan small{font-size:12.5px;color:var(--yazi2);padding:0 2px}
+.girdi{display:block;width:100%;font:inherit;font-size:16px;color:var(--yazi);background:var(--yuzey2);border:0;box-shadow:inset 0 0 0 1.5px var(--cizgi);border-radius:14px;padding:12px 14px;min-height:50px;-webkit-appearance:none;appearance:none}
+.girdi:focus{outline:none;box-shadow:inset 0 0 0 2px var(--vurgu)}
+select.girdi{padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A9099' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px}
+.ikili{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sifre-kap{position:relative;display:block}
+.sifre-kap .girdi{padding-right:52px}
+.sifre-goz{position:absolute;right:3px;top:3px;width:44px;height:44px;display:grid;place-items:center;color:var(--yazi2);border-radius:12px}
+.sifre-goz svg{width:21px;height:21px}
+.form-hata{font-size:14px;font-weight:650;color:var(--tehlike);background:var(--tehlike-z);border-radius:12px;padding:10px 12px}
+.form-bilgi{display:flex;gap:9px;align-items:flex-start;font-size:14px;color:var(--vurgu);background:var(--vurgu-zemin);border-radius:12px;padding:10px 12px;font-weight:600}
+.form-bilgi svg{width:18px;height:18px;flex:none;margin-top:1px}
+.bag-btn{color:var(--vurgu);font-weight:700;font-size:14.5px;padding:6px 4px;justify-self:center;text-align:center}
+.bag-btn:disabled{opacity:.5}
+.btn:disabled{opacity:.6}
+.veli-satir{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;background:var(--yuzey2);cursor:pointer}
+.veli-satir .metin{display:flex;flex-direction:column;min-width:0}
+.veli-satir b{font-weight:680;font-size:15px}
+.veli-satir small{font-size:13px;color:var(--yazi2)}
+.uye-no{display:block;margin:20px auto 0;font-size:12.5px;color:var(--yazi3);letter-spacing:.04em;font-variant-numeric:tabular-nums;padding:6px 10px;border-radius:8px;text-align:center}
+.uye-no:active{background:var(--yuzey2)}
+a.ayar-sira{color:inherit;text-decoration:none}
+.kucuk-btn.hafif{background:var(--vurgu-zemin);color:var(--vurgu)}
+.diyalog .alan{margin-top:14px}
+.diyalog .form-hata,.diyalog .form-bilgi{margin-top:12px}
+.diyalog .bag-btn{display:block;margin:10px auto 0}
+.yenilik h4{font-size:13.5px;font-weight:750;margin-top:14px;color:var(--yazi2)}
+.yenilik ul{margin-top:6px;padding-left:20px;display:grid;gap:6px}
+.yenilik li{font-size:14.5px}
+
 /* ══════════════ Diyalog ══════════════ */
 .diyalog-perde{position:fixed;top:0;left:0;right:0;bottom:0;z-index:60;background:rgba(8,10,14,.5);display:flex;align-items:center;justify-content:center;padding:22px;opacity:0;transition:opacity .2s}
 .diyalog-perde.acik{opacity:1}
@@ -439,6 +500,14 @@ label.ayar-sira{cursor:pointer}
   <div class="c-alt"><button class="btn durdur" id="cDurdur" data-eylem="durdur" hidden></button><button class="btn birincil genis" id="cDugme" data-eylem="basla-durdur"></button></div>
 </section>
 
+<section class="katman" id="hesapEkrani" aria-label="Hesabım" hidden>
+  <header class="c-ust">
+    <button class="ikon-btn" id="hGeri" data-eylem="kapat-hesap" aria-label="Geri"></button>
+    <h2 id="hBaslik">Hesabım</h2>
+  </header>
+  <div class="k-govde" id="hGovde"></div>
+</section>
+
 <div class="diyalog-perde" id="diyalogPerde" data-eylem="diyalog-disi" hidden><div class="diyalog" id="diyalog" role="dialog" aria-modal="true"></div></div>
 <div class="tost" id="tost" role="status" aria-live="polite"></div>
 
@@ -454,6 +523,8 @@ const sayiYaz = x => String(Math.round(x * 10) / 10).replace('.', ',');
 const snKisa = x => sayiYaz(x) + ' sn';
 const saniyeYazi = x => sayiYaz(x) + ' saniye';
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const EPOSTA_BICIMI = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const GUNLER = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 
 /* ════════════════ Simgeler ════════════════ */
@@ -469,6 +540,14 @@ const IKON = {
   tik: cizgi('<path d="M5 12.5l4.3 4.3L19 7.3"/>', ' stroke-width="2.4"'),
   tikBuyuk: cizgi('<path d="M5 12.5l4.3 4.3L19 7.3"/>', ' stroke-width="1.8"'),
   kapat: cizgi('<path d="M6 6l12 12M18 6L6 18"/>'),
+  kisi: cizgi('<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>'),
+  kalem: cizgi('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>'),
+  kilit: cizgi('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'),
+  cop: cizgi('<path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/>'),
+  cikis: cizgi('<path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14"/><path d="M10 16l-4-4 4-4M6 12h9"/>'),
+  telefon: cizgi('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
+  goz: cizgi('<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+  gozYok: cizgi('<path d="M10.6 5.6c.5-.1.9-.1 1.4-.1 6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.4 3.2M6.6 6.7A16.3 16.3 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.8 0 3.3-.6 4.6-1.4"/><path d="M9.9 9.9a2.8 2.8 0 0 0 4.1 3.9M3.5 3.5l17 17"/>'),
   mikrofon: cizgi('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'),
   mikrofonYok: cizgi('<path d="M15 9.3V6a3 3 0 0 0-5.8-1.1M9 9v2a3 3 0 0 0 4.6 2.5"/><path d="M5.5 11a6.5 6.5 0 0 0 10.4 5.2M18.4 12.5c.1-.5.1-1 .1-1.5M12 17.5V21M3.5 3.5l17 17"/>'),
   geriAl: cizgi('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
@@ -588,9 +667,33 @@ const MERDIVEN = [
   { ad: '1. Hafta', egzersizler: ['diyafram', 'patlak-lastik', '4-7-8', '5-5-5'] },
 ];
 
+/* ════════════════ Telefon köprüsü (sayfada window.NefesAndroid; tarayıcıda yoktur) ════════════════ */
+const A = window.NefesAndroid || null;
+function kopru(ad) {
+  const arg = Array.prototype.slice.call(arguments, 1);
+  try { if (A && typeof A[ad] === 'function') return A[ad].apply(A, arg); } catch (e) { /* tarayıcıda yok */ }
+  return undefined;
+}
+
 /* ════════════════ Kayıt (telefonda saklanır) ════════════════ */
 const ANAHTAR = 'nefes.durum.v1';
+eskiKaydiTasi();
+const yeniKurulum = (() => { try { return !localStorage.getItem(ANAHTAR); } catch (e) { return true; } })();
 const durum = yukle();
+
+/* 1.0.6'dan beri sayfa yeni bir adresten açılıyor (üyelik için). 1.0.5 ve öncesinin kaydını telefon eski adresten
+   bir kez okuyup saklar; burada yeni adrese yazılır ve telefondaki kopyası silinir. Kayıt hiçbir yere gönderilmez. */
+function eskiKaydiTasi() {
+  try {
+    if (localStorage.getItem(ANAHTAR)) return;
+    const v = kopru('eskiVeri');
+    if (typeof v !== 'string' || !v) return;
+    const d = JSON.parse(v);
+    if (!d || typeof d !== 'object') return;
+    localStorage.setItem(ANAHTAR, v);
+  } catch (e) { return; }
+  kopru('eskiVeriSil');
+}
 
 function yukle() {
   let d = null;
@@ -683,12 +786,6 @@ function tarihYazi() {
 }
 
 /* ════════════════ Telefon köprüsü ════════════════ */
-const A = window.NefesAndroid || null;
-function kopru(ad) {
-  const arg = Array.prototype.slice.call(arguments, 1);
-  try { if (A && typeof A[ad] === 'function') return A[ad].apply(A, arg); } catch (e) { /* tarayıcıda yok */ }
-  return undefined;
-}
 function izinDurumu() {
   const v = kopru('bildirimIzni');
   return v === 'acik' || v === 'kapali' ? v : 'yok';
@@ -712,6 +809,291 @@ function hatirlaticilariGonder() {
   kopru('hatirlaticilar', JSON.stringify(liste));
   return liste;
 }
+
+/* ════════════════ Üyelik: SRA Atölye hesabı (isteğe bağlı) ════════════════
+   Bilgi Odası'nın src/account.js'inden uyarlandı: aynı Firebase projesi (bilgi-odasi), aynı hesaplar. Bilgi Odası'nda ya da
+   Hareket'te açılan hesapla Nefes'e girilir; Nefes'te açılan hesap onlarda da geçer. Kütüphane yok, Firebase'in REST adresleri.
+   Uygulama hesapsız da tam çalışır. Egzersiz kayıtları hiçbir zaman gönderilmez; telefonda kalır, hesaba bağlı değildir.
+   Sunucuda: hesap (ad, e-posta, şifrenin özeti) ve yöneticinin üye listesi için users/{uid} kaydı (uyeKaydi). Nefes'in
+   kendine ait bir koleksiyonu yoktur; bu yüzden ortak Firestore kurallarında Nefes için bir bölüm gerekmez. */
+const FB = { apiKey: 'AIzaSyBBkKrSm7xFkXMC9lMcPPxJEpLQKNDO-0o', projectId: 'bilgi-odasi' };
+const IT = 'https://identitytoolkit.googleapis.com/v1/accounts:';
+const ST = 'https://securetoken.googleapis.com/v1/token';
+const FS = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(FB.projectId) + '/databases/(default)/documents/';
+const KEY = '?key=' + encodeURIComponent(FB.apiKey);
+const OTURUM_ANAHTARI = 'nefes.oturum';
+const GIZLILIK_ADRESI = 'https://samirizaarpaci-prog.github.io/nefes/gizlilik.html';
+const HESAP_SILME_ADRESI = 'https://samirizaarpaci-prog.github.io/nefes/hesap-silme.html';
+
+// Oturum (alan adları Bilgi Odası'ndakiyle aynı): { uid, email, name, verified, no, created, idToken, refreshToken, exp }
+let oturum = oturumYukle();
+function oturumYukle() {
+  try {
+    const o = JSON.parse(localStorage.getItem(OTURUM_ANAHTARI) || 'null');
+    return o && typeof o === 'object' && o.uid && o.refreshToken ? o : null;
+  } catch (e) { return null; }
+}
+function oturumSakla() {
+  try {
+    if (oturum) localStorage.setItem(OTURUM_ANAHTARI, JSON.stringify(oturum));
+    else localStorage.removeItem(OTURUM_ANAHTARI);
+  } catch (e) { /* yer yoksa sessiz geç */ }
+}
+const sorun = (code, status) => ({ code: code, status: status || 0 });
+
+/* Firestore değer biçimi */
+function fsDeger(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === 'string') return { stringValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(fsDeger) } };
+  if (typeof v === 'object') return { mapValue: { fields: fsAlanlar(v) } };
+  return { stringValue: String(v) };
+}
+function fsAlanlar(o) { const f = {}; Object.keys(o).forEach(k => { f[k] = fsDeger(o[k]); }); return f; }
+function fsOku(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return +v.integerValue;
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('nullValue' in v) return null;
+  if ('mapValue' in v) { const o = {}; const f = v.mapValue.fields || {}; Object.keys(f).forEach(k => { o[k] = fsOku(f[k]); }); return o; }
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fsOku);
+  return null;
+}
+
+async function istek(adres, secenek, ms) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const sayac = setTimeout(() => { if (ctl) ctl.abort(); }, ms || 15000);
+  let r;
+  try { r = await fetch(adres, Object.assign({}, secenek, ctl ? { signal: ctl.signal } : {})); }
+  catch (e) { throw sorun('NETWORK'); }
+  finally { clearTimeout(sayac); }
+  let j = null;
+  try { j = await r.json(); } catch (e) { j = null; }
+  if (!r.ok) {
+    const h = (j && j.error) || {};
+    // Hesap hataları "EMAIL_EXISTS" gibi bir kodla gelir; Firestore hataları durum adıyla ("PERMISSION_DENIED")
+    const m = h.message && /^[A-Z_]+(\s|:|$)/.test(h.message) ? h.message : h.status || 'HTTP_' + r.status;
+    throw sorun(String(m).split(/[\s:]/)[0], r.status);
+  }
+  return j || {};
+}
+const post = (yol, govde, basliklar) => istek(IT + yol + KEY, {
+  method: 'POST',
+  headers: Object.assign({ 'Content-Type': 'application/json' }, basliklar || {}),
+  body: JSON.stringify(govde),
+});
+const sureSonu = s => Date.now() + (parseInt(s || '3600', 10) - 120) * 1000;
+
+/* Üye No: hesabın değişmeyen kimliğinden (uid) üretilir; Bilgi Odası'ndakiyle aynı formül, bu yüzden aynı kişinin bütün
+   uygulamalarda aynı numarası olur. SHA-256('bilgi-odasi-uye:' + uid), ilk 40 bit, 8 harf/rakam (I, L, O, U yok), XXXX-XXXX.
+   Sunucuya yazılmaz; yönetici de uid'den hesaplar. */
+const NO_ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+async function uyeNo(uid) {
+  if (!uid) return '';
+  const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bilgi-odasi-uye:' + uid)));
+  let n = 0; for (let i = 0; i < 5; i++) n = n * 256 + b[i]; // ilk 40 bit → 8 harf (40 bit tam sayıya sığar)
+  let s = ''; for (let i = 0; i < 8; i++) { s = NO_ABC[n % 32] + s; n = Math.floor(n / 32); }
+  return s.slice(0, 4) + '-' + s.slice(4);
+}
+async function noHazirla() {
+  if (!oturum || !oturum.uid || oturum.no) return;
+  const uid = oturum.uid;
+  let n = '';
+  try { n = await uyeNo(uid); } catch (e) { return; } // bir dahakine
+  if (oturum && oturum.uid === uid) { oturum.no = n; oturumSakla(); }
+}
+function authtan(j, onceki) {
+  const ayni = onceki && onceki.uid === (j.localId || onceki.uid);
+  return {
+    uid: j.localId || (onceki && onceki.uid) || '',
+    email: String(j.email || (onceki && onceki.email) || '').toLowerCase(),
+    name: j.displayName != null && j.displayName !== '' ? j.displayName : (onceki && onceki.name) || '',
+    verified: onceki ? !!onceki.verified : false,
+    no: ayni ? onceki.no || '' : '',
+    created: ayni ? onceki.created || 0 : 0, // hesabın açıldığı an (lookup'tan; üye listesi için)
+    idToken: j.idToken,
+    refreshToken: j.refreshToken || (onceki && onceki.refreshToken) || '',
+    exp: sureSonu(j.expiresIn),
+  };
+}
+async function bak() {
+  const j = await post('lookup', { idToken: oturum.idToken });
+  const u = (j.users || [])[0];
+  if (!u) throw sorun('USER_NOT_FOUND');
+  oturum.email = String(u.email || oturum.email).toLowerCase();
+  oturum.name = u.displayName || oturum.name || '';
+  oturum.verified = !!u.emailVerified;
+  if (u.createdAt) oturum.created = Number(u.createdAt) || oturum.created || 0;
+}
+async function yenile() {
+  const r = await istek(ST + KEY, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(oturum.refreshToken),
+  });
+  oturum.idToken = r.id_token;
+  oturum.refreshToken = r.refresh_token || oturum.refreshToken;
+  oturum.exp = sureSonu(r.expires_in);
+}
+async function anahtar() {
+  if (!oturum) throw sorun('NOT_SIGNED_IN');
+  if (!oturum.idToken || Date.now() > oturum.exp) { await yenile(); oturumSakla(); }
+  return oturum.idToken;
+}
+/* Bu hatalardan biri gelirse hesap artık yoktur ya da oturum geçersizdir (ör. şifre başka uygulamada değişti). */
+const GITTI = ['USER_NOT_FOUND', 'USER_DISABLED', 'TOKEN_EXPIRED', 'INVALID_REFRESH_TOKEN', 'INVALID_ID_TOKEN'];
+
+const fsAd = yol => 'projects/' + FB.projectId + '/databases/(default)/documents/' + yol;
+function belgeOku(d) {
+  if (!d || !d.name) return null;
+  const o = fsOku({ mapValue: { fields: d.fields || {} } }) || {};
+  o.path = String(d.name).split('/documents/')[1] || '';
+  return o;
+}
+
+const HESAP = {
+  /* Arka planda: hesap hâlâ var mı, e-posta doğrulandı mı */
+  async kontrol() {
+    if (!oturum) return oturum;
+    try { await anahtar(); await bak(); oturumSakla(); await noHazirla(); }
+    catch (e) { if (GITTI.indexOf(e.code) >= 0) { oturum = null; oturumSakla(); } }
+    return oturum;
+  },
+  async uyeOl(ad, eposta, sifre) {
+    const j = await post('signUp', { email: eposta, password: sifre, returnSecureToken: true });
+    oturum = authtan(j, null);
+    if (ad) {
+      try { const u = await post('update', { idToken: oturum.idToken, displayName: ad, returnSecureToken: true }); oturum = authtan(u, oturum); }
+      catch (e) { /* ad sonra da yazılabilir */ }
+      oturum.name = ad;
+    }
+    oturumSakla();
+    await noHazirla();
+    try { await HESAP.dogrulamaGonder(); } catch (e) { /* yeniden gönderilebilir */ }
+    return oturum;
+  },
+  async girisYap(eposta, sifre) {
+    const j = await post('signInWithPassword', { email: eposta, password: sifre, returnSecureToken: true });
+    oturum = authtan(j, null);
+    try { await bak(); } catch (e) { /* bir dahaki kontrolde */ }
+    oturumSakla();
+    await noHazirla();
+    return oturum;
+  },
+  async dogrulamaGonder() { await post('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: await anahtar() }, { 'X-Firebase-Locale': 'tr' }); },
+  async sifreSifirla(eposta) { await post('sendOobCode', { requestType: 'PASSWORD_RESET', email: eposta }, { 'X-Firebase-Locale': 'tr' }); },
+  /* "Doğruladım": doğrulandıysa yeni bir anahtar al (Firestore kuralları anahtardaki bilgiye bakar) */
+  async dogrulandiMi() {
+    await anahtar(); await bak();
+    if (oturum.verified) await yenile();
+    oturumSakla();
+    return oturum.verified;
+  },
+  cikis() { oturum = null; oturumSakla(); },
+  /* Adı değiştir: hesabın adı Firebase'de değişir (öteki uygulamalarda da). Üye No değişmez. */
+  async adDegistir(ad) {
+    if (!oturum) throw sorun('NOT_SIGNED_IN');
+    const u = await post('update', { idToken: await anahtar(), displayName: ad, returnSecureToken: true });
+    oturum = Object.assign(authtan(u, oturum), { verified: oturum.verified, name: ad });
+    oturumSakla();
+    return oturum;
+  },
+  /* Güvenlik için eski şifre yeniden sorulur; sonra şifre değişir ve oturum yeni anahtarla sürer */
+  async sifreDegistir(eski, yeni) {
+    if (!oturum) throw sorun('NOT_SIGNED_IN');
+    const j = await post('signInWithPassword', { email: oturum.email, password: eski, returnSecureToken: true });
+    const u = await post('update', { idToken: j.idToken, password: yeni, returnSecureToken: true });
+    oturum = Object.assign(authtan(u, oturum), { verified: oturum.verified });
+    oturumSakla();
+    return oturum;
+  },
+  /* Güvenlik için şifre yeniden sorulur; hesap kalıcı olarak silinir. Hesap ortak olduğu için (Bilgi Odası'ndaki gibi)
+     üye kaydı, Bilgi Odası'ndaki kullanım istatistiği ve "Ben de istiyorum" kaydı da silinir (yoksa sorun değil). */
+  async hesabiSil(sifre) {
+    if (!oturum) return;
+    const j = await post('signInWithPassword', { email: oturum.email, password: sifre, returnSecureToken: true });
+    for (const kol of ['users/', 'stats/', 'interest/']) {
+      try { await istek(FS + kol + encodeURIComponent(j.localId) + KEY, { method: 'DELETE', headers: { Authorization: 'Bearer ' + j.idToken } }); } catch (e) { /* */ }
+    }
+    await post('delete', { idToken: j.idToken });
+    oturum = null; oturumSakla();
+  },
+  /* Firestore: tek belge okuma ve yazma (yalnızca users/{uid} için kullanılır) */
+  async fsAl(yol) {
+    const t = await anahtar();
+    try { return belgeOku(await istek(FS + yol + KEY, { method: 'GET', headers: { Authorization: 'Bearer ' + t } })); }
+    catch (e) { if (e.status === 404 && e.code !== 'PERMISSION_DENIED') return null; throw e; }
+  },
+  async fsYaz(yazilar) {
+    const ws = yazilar.map(w => {
+      const x = { update: { name: fsAd(w.set), fields: fsAlanlar(w.data || {}) } };
+      if (w.now && w.now.length) x.updateTransforms = w.now.map(f => ({ fieldPath: f, setToServerValue: 'REQUEST_TIME' }));
+      return x;
+    });
+    const t = await anahtar();
+    return istek(FS.replace(/\/$/, '') + ':commit' + KEY, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ writes: ws }) }, 30000);
+  },
+};
+
+/* Üye kaydı: her hesap yöneticinin Bilgi Odası'ndaki "Üyeler" listesinde görünür: adı, e-postası, adını değiştirdiyse eski adları
+   (en çok 5), hesabı açtığı gün ve uygulamayı son açtığı gün. Bilgi Odası'ndaki memberSync'in aynısı: users/{uid} belgesine
+   günde en çok bir kez yazılır (ad değişince ve giriş yapınca hemen); yazmadan önce kendi kaydı okunur, eski ad listeye eklenir.
+   Üye No belgeye yazılmaz. İnternet yoksa ya da yazılamazsa yarım saat sonra (açılışta, uygulamaya dönünce) yeniden denenir. */
+const UYE_GUNU_ANAHTARI = 'nefes.uyeGunu';
+const UYE_YENIDEN = 30 * 60 * 1000;
+const UK = { mesgul: false, tekrar: false, deneme: 0 };
+async function uyeKaydi(zorla) {
+  const s = oturum; if (!s || !s.uid || !s.email) return;
+  const d = gunAnahtari();
+  if (navigator.onLine === false) return; // bağlanınca ('online') yeniden
+  if (UK.mesgul) { if (zorla) UK.tekrar = true; return; }
+  let son = '';
+  try { son = localStorage.getItem(UYE_GUNU_ANAHTARI) || ''; } catch (e) { son = ''; }
+  if (!zorla && (son === d + '|' + s.uid || Date.now() - (UK.deneme || 0) < UYE_YENIDEN)) return;
+  UK.mesgul = true; UK.deneme = Date.now(); UK.tekrar = false;
+  try {
+    const yol = 'users/' + s.uid;
+    const cur = await HESAP.fsAl(yol);
+    const name = String(s.name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    const was = cur && typeof cur.name === 'string' ? cur.name.trim() : '';
+    let names = cur && Array.isArray(cur.names) ? cur.names.filter(x => typeof x === 'string' && x.trim()) : [];
+    if (was && was !== name) names = [was].concat(names); // ad değişmiş (bu telefonda ya da başka yerde): eskisi en başa
+    names = names.filter((x, i, a) => x !== name && a.indexOf(x) === i).slice(0, 5).map(x => x.slice(0, 40));
+    const since = s.created ? gunAnahtari(new Date(s.created)) : (cur && typeof cur.since === 'string' && cur.since) || d;
+    await HESAP.fsYaz([{ set: yol, data: { name: name, email: s.email, names: names, since: since, last: d }, now: ['updatedAt'] }]);
+    try { localStorage.setItem(UYE_GUNU_ANAHTARI, d + '|' + s.uid); } catch (e) { /* */ }
+  } catch (e) { /* kurallar ya da internet: sonra yine denenir */ }
+  finally { UK.mesgul = false; }
+  if (UK.tekrar) { UK.tekrar = false; setTimeout(() => uyeKaydi(true), 6000); } // yazılırken ad değiştiyse (sunucu belgeyi 5 sn'den sık yazdırmaz)
+}
+
+function hataYazisi(e) {
+  const c = (e && e.code) || '';
+  const M = {
+    EMAIL_EXISTS: 'Bu e-postayla zaten bir hesap var. Giriş yapmayı dene.',
+    INVALID_EMAIL: 'E-posta adresi geçerli değil.',
+    WEAK_PASSWORD: 'Şifre çok zayıf. En az 8 karakter kullan.',
+    INVALID_LOGIN_CREDENTIALS: 'E-posta ya da şifre yanlış.',
+    INVALID_PASSWORD: 'E-posta ya da şifre yanlış.',
+    EMAIL_NOT_FOUND: 'E-posta ya da şifre yanlış.',
+    USER_DISABLED: 'Bu hesap kapatılmış.',
+    TOO_MANY_ATTEMPTS_TRY_LATER: 'Çok fazla deneme yapıldı. Biraz sonra yeniden dene.',
+    OPERATION_NOT_ALLOWED: 'Üyelik şu an kapalı.',
+    CREDENTIAL_TOO_OLD_LOGIN_AGAIN: 'Güvenlik için çıkış yapıp yeniden giriş yap.',
+    TOKEN_EXPIRED: 'Oturumun sona erdi. Yeniden giriş yap.',
+    INVALID_REFRESH_TOKEN: 'Oturumun sona erdi. Yeniden giriş yap.',
+    USER_NOT_FOUND: 'Hesap bulunamadı. Yeniden giriş yap.',
+    NETWORK: 'İnternet bağlantısı yok. Bağlanıp yeniden dene.',
+  };
+  // Beklenmeyen hatada kodu da göster: ekran görüntüsünden sorunu bulmak kolaylaşır.
+  return M[c] || 'Bir sorun oldu' + (c ? ' (' + c + ')' : '') + '. Biraz sonra yeniden dene.';
+}
+const sifreYanlisMi = e => !!e && (e.code === 'INVALID_LOGIN_CREDENTIALS' || e.code === 'INVALID_PASSWORD');
 
 /* ════════════════ Ses ve titreşim ════════════════ */
 let sesBaglam = null;
@@ -1402,7 +1784,7 @@ function turYinele(id, t, gun) {
 }
 
 /* ════════════════ Diyaloglar ════════════════ */
-const D = { acik: false, tip: null, id: null, fn: null };
+const D = { acik: false, tip: null, id: null, fn: null, h: null };
 function diyalogAc(html, tip) {
   D.acik = true; D.tip = tip || 'genel';
   $('#diyalog').innerHTML = html;
@@ -1412,7 +1794,7 @@ function diyalogAc(html, tip) {
 }
 function diyalogKapat() {
   if (!D.acik) return;
-  D.acik = false; D.tip = null; D.fn = null;
+  D.acik = false; D.tip = null; D.fn = null; D.h = null;
   const p = $('#diyalogPerde');
   p.classList.remove('acik');
   setTimeout(() => { if (!D.acik) p.hidden = true; }, 220);
@@ -1470,6 +1852,301 @@ function tost(metin, eylem) {
 }
 function tostKapat() { $('#tost').classList.remove('acik'); }
 
+/* ════════════════ Hesabım ekranı ════════════════
+   Ayarlar'ın en üstündeki hesap satırından açılır. Hesap yoksa Giriş yap / Üye ol; varsa ad, e-posta, doğrulama,
+   Adımı değiştir, Çıkış yap, Şifremi değiştir, Hesabımı sil; en altta küçük yazıyla Üye No (dokununca kopyalanır). */
+const H = { acik: false };
+let F = null; // form: Bilgi Odası'ndaki UI.acc'nin karşılığı
+function formSifirla() { F = { sekme: 'giris', ad: '', eposta: '', sifre: '', ay: '', yil: '', yas: '', veli: false, mesgul: false, hata: '', mesaj: '' }; }
+formSifirla();
+/* Yaş sorusu (Google Play Aileler politikası, KVKK; Bilgi Odası'ndaki gibi): cevabı yalnızca o anda telefonda kullanılır,
+   saklanmaz, gönderilmez. Her yaş üye olur; 18 yaşından küçükler yalnızca "Velim izin verdi"yi açar. */
+const YETISKIN_YASI = 18;
+function dogumYillari() { const y = +gunAnahtari().slice(0, 4); const l = []; for (let i = y; i >= y - 100; i--) l.push(i); return l; }
+function yasHesapla(yil, ay) { const g = gunAnahtari(); return +g.slice(0, 4) - yil - (+g.slice(5, 7) <= ay ? 1 : 0); } // ay içinde doğum günü geçmemiş sayılır
+function basHarfler(s) { const p = String(s || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toLocaleUpperCase('tr'); }
+
+function hesapAc() {
+  if (H.acik) return;
+  formSifirla();
+  H.acik = true;
+  tostKapat();
+  const el = $('#hesapEkrani');
+  $('#hGeri').innerHTML = IKON.geri;
+  el.hidden = false;
+  document.body.classList.add('kilitli');
+  hesapCiz();
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('acik')));
+  if (oturum && !oturum.no) noHazirla().then(() => { if (H.acik) hesapCiz(); });
+}
+function hesapKapat(hemen) {
+  if (!H.acik) return;
+  H.acik = false;
+  const el = $('#hesapEkrani');
+  el.classList.remove('acik');
+  if (!P.acik && !C.acik) document.body.classList.remove('kilitli');
+  const bitir = () => { if (!H.acik) { el.hidden = true; $('#hGovde').innerHTML = ''; } };
+  if (hemen) bitir(); else setTimeout(bitir, 320);
+  if (sekme === 'ayarlar') ayarlarCiz();
+}
+function hesapNotlari() {
+  return (F.hata ? '<p class="form-hata" role="alert">' + esc(F.hata) + '</p>' : '') +
+    (F.mesaj ? '<p class="form-bilgi" role="status">' + IKON.bilgi + '<span>' + esc(F.mesaj) + '</span></p>' : '');
+}
+function sifreAlani(id, veri, deger, otomatik) {
+  return '<span class="sifre-kap"><input class="girdi" id="' + id + '" ' + veri + ' type="password" autocomplete="' + otomatik + '" maxlength="100" value="' + esc(deger) + '">' +
+    '<button type="button" class="sifre-goz" data-eylem="sifre-goster" aria-label="Şifreyi göster">' + IKON.goz + '</button></span>';
+}
+function hesapCiz() {
+  if (!H.acik) return;
+  const g = $('#hGovde'), s = oturum;
+  if (s) {
+    $('#hBaslik').textContent = 'Hesabım';
+    g.innerHTML =
+      '<section class="hesap-kart"><span class="avatar" aria-hidden="true">' + esc(basHarfler(s.name || s.email)) + '</span>' +
+        '<div class="hesap-kim" id="hKim"><b>' + esc(s.name || 'Adsız') + '</b><span>' + esc(s.email) + '</span></div>' +
+        (s.verified ? '<span class="rozet" id="hDogrulama">' + IKON.tik + 'Doğrulandı</span>' : '<span class="rozet uyarili" id="hDogrulama">Doğrulanmadı</span>') + '</section>' +
+      (s.verified ? '' : '<section class="not-kutu" id="hDogrula"><h3>E-postanı doğrula</h3><p>' + esc(s.email) + ' adresine bir bağlantı gönderdik. Bağlantıya dokunduktan sonra buraya dönüp “Doğruladım”a bas.</p>' +
+        '<div class="sira-btn"><button class="btn birincil kucuk" type="button" data-eylem="h-dogruladim"' + (F.mesgul ? ' disabled' : '') + '>' + IKON.tik + 'Doğruladım</button>' +
+        '<button class="btn duz kucuk" type="button" data-eylem="h-yeniden"' + (F.mesgul ? ' disabled' : '') + '>Yeniden gönder</button></div></section>') +
+      hesapNotlari() +
+      '<p class="h-ipucu">' + IKON.telefon + '<span>Egzersiz kayıtların yalnızca bu telefonda. Hesabında sadece adın ve e-postan tutulur.</span></p>' +
+      '<div class="ayar-kutu">' +
+        '<button class="ayar-sira" type="button" data-eylem="h-ad">' + IKON.kalem + '<span class="metin"><b>Adımı değiştir</b><small>SRA Atölye uygulamalarında görünen adın</small></span>' + IKON.ileri + '</button>' +
+        '<button class="ayar-sira" type="button" data-eylem="h-cikis">' + IKON.cikis + '<span class="metin"><b>Çıkış yap</b><small>Egzersiz kayıtların bu telefonda kalır</small></span>' + IKON.ileri + '</button>' +
+        '<button class="ayar-sira" type="button" data-eylem="h-sifre">' + IKON.kilit + '<span class="metin"><b>Şifremi değiştir</b><small>Eski şifreni yazıp yenisini seçersin</small></span>' + IKON.ileri + '</button>' +
+        '<button class="ayar-sira" type="button" data-eylem="h-sil">' + IKON.cop + '<span class="metin"><b>Hesabımı sil</b><small>Hesabın kalıcı olarak silinir; egzersiz kayıtların bu telefonda kalır</small></span>' + IKON.ileri + '</button>' +
+      '</div>' +
+      '<p class="ayar-not">Bu hesap SRA Atölye\'nin uygulamalarında ortak: Bilgi Odası\'na ve Hareket\'e de aynı e-posta ve şifreyle girersin.</p>' +
+      '<div class="ayar-kutu">' +
+        '<a class="ayar-sira" href="' + GIZLILIK_ADRESI + '"><span class="metin"><b>Gizlilik Politikası</b><small>Hangi bilgiler tutulur, nasıl silinir</small></span>' + IKON.ileri + '</a>' +
+      '</div>' +
+      (s.no ? '<button class="uye-no" type="button" id="hUyeNo" data-eylem="uye-no" aria-label="Üye No ' + esc(s.no) + ', kopyalamak için dokun">Üye No: ' + esc(s.no) + '</button>' : '');
+    return;
+  }
+  const uye = F.sekme === 'uye';
+  const yasAdimi = uye && !F.yas;
+  $('#hBaslik').textContent = uye ? 'Üye ol' : 'Giriş yap';
+  let govde;
+  if (yasAdimi) {
+    govde = '<section class="form-kart" id="hYas"><p class="soru">Önce doğum tarihini seç.</p>' +
+      '<div class="ikili">' +
+        '<div class="alan"><label for="hAy">Doğum ayın</label><select class="girdi" id="hAy" data-h="ay"><option value="">Seç</option>' +
+          AYLAR.map((a, i) => '<option value="' + (i + 1) + '"' + (String(F.ay) === String(i + 1) ? ' selected' : '') + '>' + a + '</option>').join('') + '</select></div>' +
+        '<div class="alan"><label for="hYil">Doğum yılın</label><select class="girdi" id="hYil" data-h="yil"><option value="">Seç</option>' +
+          dogumYillari().map(y => '<option value="' + y + '"' + (String(F.yil) === String(y) ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></div>' +
+      '</div>' + hesapNotlari() +
+      '<button class="btn birincil genis" type="button" data-eylem="h-yas-devam">Devam</button>' +
+      '<p class="h-ipucu">' + IKON.kilit + '<span>Doğum tarihin yalnızca bu telefonda kullanılır, hiçbir yere gönderilmez.</span></p></section>';
+  } else {
+    govde = '<form class="form-kart" id="hForm" novalidate>' +
+      (uye ? '<div class="alan"><label for="hAd">Adın</label><input class="girdi" id="hAd" data-h="ad" autocomplete="name" maxlength="40" value="' + esc(F.ad) + '"></div>' : '') +
+      '<div class="alan"><label for="hEposta">E-posta</label><input class="girdi" id="hEposta" data-h="eposta" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" value="' + esc(F.eposta) + '"></div>' +
+      '<div class="alan"><label for="hSifre">Şifre</label>' + sifreAlani('hSifre', 'data-h="sifre"', F.sifre, uye ? 'new-password' : 'current-password') +
+        (uye ? '<small>En az 8 karakter.</small>' : '') + '</div>' +
+      (uye && F.yas === 'kucuk' ? '<label class="veli-satir"><span class="metin"><b>Velim izin verdi</b><small>Annem, babam ya da vasim üye olmama izin verdi.</small></span><input type="checkbox" class="anahtar" id="hVeli" data-h-isaret="veli"' + (F.veli ? ' checked' : '') + '></label>' : '') +
+      hesapNotlari() +
+      '<button class="btn birincil genis" type="submit" id="hGonder"' + (F.mesgul ? ' disabled' : '') + '>' + (F.mesgul ? 'Bekle…' : uye ? 'Üye ol' : 'Giriş yap') + '</button>' +
+      (uye ? '' : '<button class="bag-btn" type="button" data-eylem="h-unuttum"' + (F.mesgul ? ' disabled' : '') + '>Şifremi unuttum</button>') +
+      '</form>';
+  }
+  g.innerHTML =
+    '<div class="secim-cubugu" role="group" aria-label="Hesap">' +
+      '<button type="button" data-eylem="h-sekme" data-v="giris" aria-pressed="' + !uye + '">Giriş yap</button>' +
+      '<button type="button" data-eylem="h-sekme" data-v="uye" aria-pressed="' + uye + '">Üye ol</button></div>' +
+    govde +
+    (yasAdimi ? '' : '<p class="h-ipucu">' + IKON.bilgi + '<span>Üyelik isteğe bağlı. Egzersiz kayıtların her durumda yalnızca bu telefonda kalır; hesabında sadece adın ve e-postan tutulur (Google Firebase).</span></p>' +
+      '<p class="h-ipucu">' + IKON.kisi + '<span>Bilgi Odası ya da Hareket hesabın varsa aynı e-posta ve şifreyle girebilirsin. Burada açtığın hesap da onlarda geçer.</span></p>');
+}
+function hesapHata(m) { F.hata = m; F.mesaj = ''; hesapCiz(); }
+async function hesapIs(fn) {
+  if (F.mesgul) return;
+  F.mesgul = true; F.hata = ''; F.mesaj = ''; hesapCiz();
+  try { await fn(); } catch (e) { F.hata = hataYazisi(e); }
+  F.mesgul = false;
+  hesapCiz();
+  if (sekme === 'ayarlar') ayarlarCiz();
+}
+function girisSonrasi() {
+  uyeKaydi(true); // yöneticinin üye listesi
+  if (sekme === 'ayarlar') ayarlarCiz();
+}
+function yasDevam() {
+  const yil = parseInt(F.yil, 10), ay = parseInt(F.ay, 10);
+  if (!yil || !ay) return hesapHata('Doğum ayını ve yılını seç.');
+  F.hata = ''; F.yas = yasHesapla(yil, ay) < YETISKIN_YASI ? 'kucuk' : 'yetiskin';
+  hesapCiz();
+}
+async function uyeOl() {
+  const ad = (F.ad || '').trim().replace(/\s+/g, ' '), eposta = (F.eposta || '').trim(), sifre = F.sifre || '';
+  if (!F.yas) { hesapCiz(); return; }
+  if (F.yas === 'kucuk' && !F.veli) return hesapHata('Üye olmak için velinin izni gerekiyor. “Velim izin verdi” anahtarını aç.');
+  if (!ad) return hesapHata('Adını yaz.');
+  if (!EPOSTA_BICIMI.test(eposta)) return hesapHata('E-posta adresini kontrol et.');
+  if (sifre.length < 8) return hesapHata('Şifre en az 8 karakter olmalı.');
+  await hesapIs(async () => {
+    await HESAP.uyeOl(ad.slice(0, 40), eposta, sifre); F.sifre = '';
+    tost('Hesabın oluşturuldu. E-postanı doğrula.');
+    girisSonrasi();
+  });
+}
+async function girisYap() {
+  const eposta = (F.eposta || '').trim(), sifre = F.sifre || '';
+  if (!EPOSTA_BICIMI.test(eposta)) return hesapHata('E-posta adresini kontrol et.');
+  if (!sifre) return hesapHata('Şifreni yaz.');
+  await hesapIs(async () => {
+    await HESAP.girisYap(eposta, sifre); F.sifre = '';
+    tost('Giriş yapıldı.');
+    girisSonrasi();
+  });
+}
+async function sifremiUnuttum() {
+  const eposta = (F.eposta || '').trim();
+  if (!EPOSTA_BICIMI.test(eposta)) return hesapHata('Önce e-posta adresini yaz.');
+  await hesapIs(async () => { await HESAP.sifreSifirla(eposta); F.mesaj = 'Bu e-postayla bir hesap varsa şifre yenileme bağlantısını ' + eposta + ' adresine gönderdik.'; });
+}
+async function dogrulamaYeniden() {
+  await hesapIs(async () => { await HESAP.dogrulamaGonder(); F.mesaj = 'Doğrulama bağlantısını yeniden gönderdik. Gereksiz klasörüne de bak.'; });
+}
+async function dogruladim() {
+  await hesapIs(async () => {
+    const v = await HESAP.dogrulandiMi();
+    F.mesaj = v ? 'E-postan doğrulandı.' : 'Henüz doğrulanmamış görünüyor. E-postadaki bağlantıya dokunduktan sonra yeniden dene.';
+  });
+}
+function cikisYap() {
+  HESAP.cikis(); formSifirla();
+  hesapCiz();
+  if (sekme === 'ayarlar') ayarlarCiz();
+  tost('Çıkış yapıldı. Egzersiz kayıtların bu telefonda duruyor.');
+}
+async function uyeNoKopyala() {
+  const no = oturum && oturum.no;
+  if (!no) return;
+  let tamam = kopru('kopyala', no) === true;
+  if (!tamam) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(no); tamam = true; } } catch (e) { tamam = false; }
+  }
+  tost(tamam ? 'Üye No kopyalandı: ' + no : 'Kopyalanamadı. Üye No: ' + no);
+}
+
+/* Hesabım'ın pencereleri: ad, şifre, hesap silme */
+function hDiyalog(tip, durumu) { D.h = Object.assign({ hata: '', mesaj: '', mesgul: false }, durumu); diyalogAc('', tip); hDiyalogCiz(); }
+function hDiyalogCiz() {
+  const h = D.h; if (!h || !D.acik) return;
+  const notlar = (h.hata ? '<p class="form-hata" role="alert">' + esc(h.hata) + '</p>' : '') + (h.mesaj ? '<p class="form-bilgi" role="status">' + IKON.bilgi + '<span>' + esc(h.mesaj) + '</span></p>' : '');
+  const kapali = h.mesgul ? ' disabled' : '';
+  const butonlar = (evet, eylem, mesgulYazi, tehlike) => '<div class="diyalog-butonlar"><button class="btn duz" type="button" data-eylem="kapat-diyalog"' + kapali + '>Vazgeç</button>' +
+    '<button class="btn ' + (tehlike ? 'tehlike' : 'birincil') + '" type="button" data-eylem="' + eylem + '"' + kapali + '>' + (h.mesgul ? mesgulYazi : evet) + '</button></div>';
+  let html = '';
+  if (D.tip === 'h-ad') {
+    html = '<h3>Adını değiştir</h3><p>Nefes\'te ve SRA Atölye\'nin öteki uygulamalarında görünen adın. Üye numaran değişmez.</p>' +
+      '<div class="alan"><label for="dAd">Adın</label><input class="girdi" id="dAd" data-d="ad" maxlength="40" autocomplete="name" value="' + esc(h.ad) + '"></div>' +
+      notlar + butonlar('Kaydet', 'h-ad-kaydet', 'Kaydediliyor…');
+  } else if (D.tip === 'h-sifre') {
+    html = '<h3>Şifreni değiştir</h3><p>Güvenlik için önce eski şifreni yaz. Yeni şifre en az 8 karakter olmalı.</p>' +
+      '<div class="alan"><label for="dEski">Eski şifre</label>' + sifreAlani('dEski', 'data-d="eski"', h.eski, 'current-password') + '</div>' +
+      '<div class="alan"><label for="dYeni">Yeni şifre</label>' + sifreAlani('dYeni', 'data-d="yeni"', h.yeni, 'new-password') + '</div>' +
+      '<div class="alan"><label for="dYeni2">Yeni şifre (tekrar)</label>' + sifreAlani('dYeni2', 'data-d="yeni2"', h.yeni2, 'new-password') + '</div>' +
+      notlar + '<button class="bag-btn" type="button" data-eylem="h-sifre-unuttum"' + kapali + '>Eski şifremi hatırlamıyorum</button>' +
+      butonlar('Şifreyi değiştir', 'h-sifre-kaydet', 'Değişiyor…');
+  } else if (D.tip === 'h-sil') {
+    html = '<h3>Hesabın silinsin mi?</h3><p>Hesabın ve hesap bilgilerin (ad, e-posta, üye kaydın) kalıcı olarak silinir; bu geri alınamaz. ' +
+      'Bu hesap SRA Atölye\'nin uygulamalarında ortak olduğu için Bilgi Odası\'nda ve Hareket\'te de silinir. Egzersiz kayıtların bu telefonda kalır.</p>' +
+      '<p class="not">Bilgi Odası\'nda bir sınıfın varsa ya da bir sınıfa katıldıysan hesabını Bilgi Odası\'ndan sil; sınıf kayıtların da orada silinir.</p>' +
+      '<div class="alan"><label for="dSilSifre">Onaylamak için şifreni yaz</label>' + sifreAlani('dSilSifre', 'data-d="sifre"', h.sifre, 'current-password') + '</div>' +
+      notlar + butonlar('Hesabı sil', 'h-sil-onay', 'Siliniyor…', true);
+  }
+  $('#diyalog').innerHTML = html;
+}
+async function hDiyalogIs(fn) {
+  const h = D.h; if (!h || h.mesgul) return;
+  h.mesgul = true; h.hata = ''; h.mesaj = ''; hDiyalogCiz();
+  try { await fn(h); } catch (e) { h.hata = e && e.yazi ? e.yazi : hataYazisi(e); }
+  h.mesgul = false;
+  if (D.h === h) hDiyalogCiz();
+}
+async function adKaydet() {
+  const h = D.h; if (!h || !oturum) return;
+  const ad = String(h.ad || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!ad) { h.hata = 'Adını yaz.'; hDiyalogCiz(); return; }
+  if (ad === String(oturum.name || '')) { diyalogKapat(); return; }
+  await hDiyalogIs(async () => {
+    await HESAP.adDegistir(ad);
+    diyalogKapat();
+    tost('Adın değişti: ' + esc(ad) + '. Üye numaran aynı kaldı.');
+    hesapCiz(); if (sekme === 'ayarlar') ayarlarCiz();
+    uyeKaydi(true); // üye listesinde yeni ad, eskisi "eski adı" olarak
+  });
+}
+async function sifreKaydet() {
+  const h = D.h; if (!h || !oturum) return;
+  const kot = m => { h.hata = m; h.mesaj = ''; hDiyalogCiz(); };
+  if (!h.eski) return kot('Eski şifreni yaz.');
+  if (!h.yeni || h.yeni.length < 8) return kot('Yeni şifre en az 8 karakter olmalı.');
+  if (h.yeni === h.eski) return kot('Yeni şifre eskisinden farklı olmalı.');
+  if (h.yeni !== h.yeni2) return kot('Yeni şifreler aynı değil. İkisini de aynı yaz.');
+  await hDiyalogIs(async () => {
+    try { await HESAP.sifreDegistir(h.eski, h.yeni); }
+    catch (e) { if (sifreYanlisMi(e)) throw { yazi: 'Eski şifre yanlış.' }; throw e; }
+    diyalogKapat();
+    tost('Şifren değişti. Hesabın başka bir telefonda da açıksa orada yeni şifrenle yeniden giriş yapman gerekebilir.');
+  });
+}
+async function sifreUnuttumDiyalog() {
+  if (!oturum) return;
+  const eposta = oturum.email;
+  await hDiyalogIs(async h => { await HESAP.sifreSifirla(eposta); h.mesaj = 'Şifre yenileme bağlantısını ' + eposta + ' adresine gönderdik. Bağlantıya dokunup yeni şifreni seç.'; });
+}
+async function hesapSil() {
+  const h = D.h; if (!h || !oturum) return;
+  if (!h.sifre) { h.hata = 'Onay için şifreni yaz.'; hDiyalogCiz(); return; }
+  await hDiyalogIs(async () => {
+    try { await HESAP.hesabiSil(h.sifre); }
+    catch (e) { if (sifreYanlisMi(e)) throw { yazi: 'Şifre yanlış.' }; throw e; }
+    try { localStorage.removeItem(UYE_GUNU_ANAHTARI); } catch (e) { /* */ }
+    diyalogKapat(); formSifirla();
+    hesapKapat();
+    tost('Hesabın silindi. Egzersiz kayıtların bu telefonda duruyor.');
+    if (sekme === 'ayarlar') ayarlarCiz();
+  });
+}
+
+/* ════════════════ Yenilikler ════════════════
+   Güncellemeden sonra bir kez gösterilir (yeni kurulumda gösterilmez); Ayarlar → Hakkında → Yenilikler ile yeniden açılır. */
+const YENILIKLER = [
+  { v: '1.0.6', items: [
+    '<b>Hesabım:</b> Ayarlar\'ın en üstünden SRA Atölye hesabınla giriş yapabilir ya da üye olabilirsin. Bilgi Odası ve Hareket ile aynı hesap. Üyelik isteğe bağlı; Nefes hesapsız da tam çalışır.',
+    'Hesabım\'ın en altında değişmeyen <b>Üye No</b>\'n yazar; dokununca kopyalanır.',
+    'Egzersiz kayıtların yine yalnızca bu telefonda. Hesabında sadece adın ve e-postan tutulur. Ayrıntısı Gizlilik Politikası\'nda (Ayarlar → Hakkında).',
+  ] },
+  { v: '1.0.5', items: ['<b>Merdiven</b> sekmesi: haftalara göre egzersizler. Hafta kutusuna dokununca o haftanın egzersizleri sırayla açılır.'] },
+  { v: '1.0.4', items: ['Yeni egzersizler: Diyafram Nefesi, Patlak Lastik, 4-7-8 ve 5-5-5.', 'Aynı saatteki egzersizlerin hatırlatması tek bildirimde gelir.'] },
+  { v: '1.0.3', items: ['<b>Sesle başlat:</b> egzersiz ekranındayken “Başla” deyince tur başlar.'] },
+  { v: '1.0.2', items: ['<b>Turu geri al:</b> yanlışlıkla sayılan son turu silebilirsin.'] },
+  { v: '1.0.1', items: ['İlk sürüm: Nefes Uzatma ve Ses Gürlüğü Egzersizi, kendiliğinden ilerleyen sayaç, alev serisi ve günlük bildirim.'] },
+];
+const YENILIK_ANAHTARI = 'nefes.yenilik';
+function surumBuyuk(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
+  return false;
+}
+function yenilikDiyalogu(liste, hepsi) {
+  diyalogAc('<h3>' + (hepsi ? 'Yenilikler' : 'Nefes güncellendi') + '</h3>' +
+    '<div class="yenilik">' + liste.map(n => '<h4>Sürüm ' + n.v + '</h4><ul>' + n.items.map(x => '<li>' + x + '</li>').join('') + '</ul>').join('') + '</div>' +
+    '<div class="diyalog-butonlar"><button class="btn birincil" type="button" data-eylem="kapat-diyalog">Tamam</button></div>', 'yenilik');
+}
+function yenilikleriGoster() {
+  const son = YENILIKLER[0].v;
+  let gorulen = null;
+  try { gorulen = localStorage.getItem(YENILIK_ANAHTARI); } catch (e) { gorulen = null; }
+  if (gorulen === null) gorulen = yeniKurulum ? son : '1.0.5'; // kaydı olan biri 1.0.5'ten (ya da öncesinden) güncelledi
+  try { localStorage.setItem(YENILIK_ANAHTARI, son); } catch (e) { /* */ }
+  const liste = YENILIKLER.filter(n => surumBuyuk(n.v, gorulen));
+  if (liste.length) yenilikDiyalogu(liste, false);
+}
+
 /* ════════════════ Ayarlar ════════════════ */
 function temaKart(t) {
   const o = TEMALAR[t], secili = durum.tema === t;
@@ -1500,7 +2177,14 @@ function ayarlarCiz() {
       }).join('')
     : '<div class="ayar-sira"><span class="metin"><small>Eklediğin egzersizlerin bildirim saatleri burada görünür.</small></span></div>';
 
+  const hesapSatiri = oturum
+    ? '<button class="ayar-sira hesap-sira" type="button" data-eylem="hesap-ac"><span class="avatar" aria-hidden="true">' + esc(basHarfler(oturum.name || oturum.email)) + '</span>' +
+      '<span class="metin"><b>' + esc(oturum.name || 'Adsız') + '</b><small>' + esc(oturum.email) + '</small></span>' + IKON.ileri + '</button>'
+    : '<button class="ayar-sira hesap-sira" type="button" data-eylem="hesap-ac"><span class="avatar bos" aria-hidden="true">' + IKON.kisi + '</span>' +
+      '<span class="metin"><b>Hesabım</b><small>Üye ol ya da giriş yap (isteğe bağlı)</small></span>' + IKON.ileri + '</button>';
   kutu.innerHTML =
+    '<section class="bolum"><div class="bolum-bas"><h2>Hesap</h2></div><div class="ayar-kutu">' + hesapSatiri + '</div>' +
+      '<p class="ayar-not">' + (oturum ? 'SRA Atölye hesabı: Bilgi Odası\'na ve Hareket\'e de bu hesapla girersin.' : 'Bilgi Odası ya da Hareket hesabın varsa onunla girebilirsin. Hesapsız da her şey çalışır.') + '</p></section>' +
     '<section class="bolum"><div class="bolum-bas"><h2>Görünüm</h2></div>' +
       '<div class="tema-secim">' + temaKart('gunduz') + temaKart('gece') + '</div>' +
       '<p class="ayar-not">Arka plandaki desen küçük beşgenlerden oluşur.</p></section>' +
@@ -1511,7 +2195,10 @@ function ayarlarCiz() {
     '</div><p class="ayar-not">Egzersiz ekranı açıkken telefonun ekranı kararmaz.</p></section>' +
     '<section class="bolum"><div class="bolum-bas"><h2>Bildirimler</h2></div><div class="ayar-kutu">' + bildirimler + '</div></section>' +
     '<section class="bolum"><div class="bolum-bas"><h2>Hakkında</h2></div><div class="ayar-kutu">' +
-      '<div class="ayar-sira"><span class="metin"><b>Nefes' + (surum ? ' ' + surum : '') + '</b><small>SRA Atölye · Kayıtların yalnızca bu telefonda tutulur.</small></span></div>' +
+      '<div class="ayar-sira"><span class="metin"><b>Nefes' + (surum ? ' ' + surum : '') + '</b><small>SRA Atölye · Egzersiz kayıtların yalnızca bu telefonda tutulur.</small></span>' +
+        '<button class="kucuk-btn hafif" type="button" data-eylem="yenilikler">Yenilikler</button></div>' +
+      '<a class="ayar-sira" href="' + GIZLILIK_ADRESI + '"><span class="metin"><b>Gizlilik Politikası</b><small>Hangi bilgiler kullanılır, nerede saklanır</small></span>' + IKON.ileri + '</a>' +
+      '<a class="ayar-sira" href="' + HESAP_SILME_ADRESI + '"><span class="metin"><b>Hesap silme</b><small>Hesabını ve bilgilerini silme yolları</small></span>' + IKON.ileri + '</a>' +
     '</div></section>';
 }
 
@@ -1613,9 +2300,36 @@ document.addEventListener('click', e => {
     case 'tema': temaSec(el.dataset.tema); break;
     case 'izin-iste': kopru('bildirimIzniIste'); break;
     case 'kesin-alarm': kopru('kesinAlarmAyari'); break;
-    case 'kapat-diyalog': diyalogKapat(); break;
-    case 'diyalog-disi': if (e.target === el) diyalogKapat(); break;
+    case 'kapat-diyalog': if (!(D.h && D.h.mesgul)) diyalogKapat(); break;
+    case 'diyalog-disi': if (e.target === el && !D.h) diyalogKapat(); break;
     case 'onayla': { const f = D.fn; diyalogKapat(); if (f) f(); break; }
+    case 'yenilikler': yenilikDiyalogu(YENILIKLER, true); break;
+    // Hesabım
+    case 'hesap-ac': hesapAc(); break;
+    case 'kapat-hesap': hesapKapat(); break;
+    case 'h-sekme': if (!F.mesgul) { F.sekme = el.dataset.v === 'uye' ? 'uye' : 'giris'; F.hata = ''; F.mesaj = ''; hesapCiz(); } break;
+    case 'h-yas-devam': yasDevam(); break;
+    case 'h-unuttum': sifremiUnuttum(); break;
+    case 'h-dogruladim': dogruladim(); break;
+    case 'h-yeniden': dogrulamaYeniden(); break;
+    case 'h-ad': if (oturum) hDiyalog('h-ad', { ad: oturum.name || '' }); break;
+    case 'h-ad-kaydet': adKaydet(); break;
+    case 'h-cikis': cikisYap(); break;
+    case 'h-sifre': if (oturum) hDiyalog('h-sifre', { eski: '', yeni: '', yeni2: '' }); break;
+    case 'h-sifre-kaydet': sifreKaydet(); break;
+    case 'h-sifre-unuttum': sifreUnuttumDiyalog(); break;
+    case 'h-sil': if (oturum) hDiyalog('h-sil', { sifre: '' }); break;
+    case 'h-sil-onay': hesapSil(); break;
+    case 'uye-no': uyeNoKopyala(); break;
+    case 'sifre-goster': {
+      const g = el.parentNode && el.parentNode.querySelector('input');
+      if (!g) break;
+      const goster = g.type === 'password';
+      g.type = goster ? 'text' : 'password';
+      el.innerHTML = goster ? IKON.gozYok : IKON.goz;
+      el.setAttribute('aria-label', goster ? 'Şifreyi gizle' : 'Şifreyi göster');
+      break;
+    }
   }
 });
 document.addEventListener('change', e => {
@@ -1632,13 +2346,28 @@ document.addEventListener('change', e => {
     if (t.checked) izinGerekirseIste();
   } else if (t.id === 'bSaat') {
     saatKaydet(t.value);
+  } else if (t.dataset && t.dataset.h) {
+    F[t.dataset.h] = t.value; // açılır listeler (doğum ayı ve yılı)
+  } else if (t.dataset && t.dataset.hIsaret) {
+    F[t.dataset.hIsaret] = t.checked; // Velim izin verdi
   }
 });
-document.addEventListener('input', e => { if (e.target.id === 'bSaat') saatKaydet(e.target.value); });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'bSaat') saatKaydet(t.value);
+  else if (t.dataset && t.dataset.h) F[t.dataset.h] = t.value;
+  else if (t.dataset && t.dataset.d && D.h) D.h[t.dataset.d] = t.value;
+});
+document.addEventListener('submit', e => {
+  if (!e.target || e.target.id !== 'hForm') return;
+  e.preventDefault();
+  if (F.sekme === 'uye') uyeOl(); else girisYap();
+});
 
 /* ════════════════ Telefonun çağırdıkları ════════════════ */
 window.nefesGeri = function () {
-  if (D.acik) { diyalogKapat(); return true; }
+  if (D.acik) { if (!(D.h && D.h.mesgul)) diyalogKapat(); return true; }
+  if (H.acik) { hesapKapat(); return true; }
   if (P.acik) { pencereKapat(); return true; }
   if (C.acik) { calismaKapat(); return true; }
   if (sekme !== 'egzersizler') { sekmeSec('egzersizler'); return true; }
@@ -1646,6 +2375,7 @@ window.nefesGeri = function () {
 };
 window.nefesAc = function (id) {
   diyalogKapat();
+  hesapKapat(true);
   if (sekme !== 'egzersizler') sekmeSec('egzersizler');
   if (!EGZ[id]) { // toplu bildirim: ana sayfayı göster
     pencereKapat(true);
@@ -1667,6 +2397,7 @@ window.nefesOnPlan = function () {
   hatirlaticilariGonder();
   if (C.acik) { ekranAcik(true); bostaSay(); }
   dinlemeyiGuncelle();
+  uyeKaydi(); // üye listesinde son açılış günü (günde bir kez)
 };
 /* Telefon "Başla" duydu. */
 window.nefesSesliBasla = function () {
@@ -1691,6 +2422,8 @@ document.addEventListener('visibilitychange', () => {
   else window.nefesOnPlan();
 });
 
+window.addEventListener('online', () => uyeKaydi());
+
 /* Gece yarısı geçince ekranı yenile. */
 let sonGun = gunAnahtari();
 setInterval(() => {
@@ -1704,9 +2437,14 @@ temaUygula();
 sekmeleriCiz();
 anaCiz();
 hatirlaticilariGonder();
+yenilikleriGoster();
+if (oturum) {
+  // Hesap hâlâ var mı, e-posta doğrulandı mı; sonra üye listesindeki "son açılış" (günde bir kez).
+  HESAP.kontrol().then(() => { uyeKaydi(); if (sekme === 'ayarlar') ayarlarCiz(); if (H.acik) hesapCiz(); });
+}
 
 /* Denemeler için dışarıdan erişim. */
-window.NEFES = { durum: durum, kayit: kayit, seriHesapla: seriHesapla, istatistik: istatistik, gunKaydir: gunKaydir, gunAnahtari: gunAnahtari, desenSvg: desenSvg, hatirlaticilariGonder: hatirlaticilariGonder, C: C };
+window.NEFES = { oturum: () => oturum, F: () => F, uyeNo: uyeNo, uyeKaydi: uyeKaydi, YENILIKLER: YENILIKLER, durum: durum, kayit: kayit, seriHesapla: seriHesapla, istatistik: istatistik, gunKaydir: gunKaydir, gunAnahtari: gunAnahtari, desenSvg: desenSvg, hatirlaticilariGonder: hatirlaticilariGonder, C: C };
 })();
 </script>
 </body>

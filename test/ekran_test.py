@@ -6,12 +6,16 @@ saati elle ilerleterek turları çalıştırır ve her adımda ekran görüntüs
 """
 import datetime
 import functools
+import hashlib
 import http.server
 import json
 import os
 import socketserver
 import sys
 import threading
+import time
+import uuid
+from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import sync_playwright
 
@@ -35,6 +39,7 @@ window.NefesAndroid = {
   titret(d) { window.__kopru.push(['titret', d]); },
   tema(t) { window.__kopru.push(['tema', t]); },
   surum() { return '1.0.1'; },
+  kopyala(t) { window.__kopru.push(['kopyala', t]); return true; },
   dinle(b) {
     window.__kopru.push(['dinle', b]);
     if (b) setTimeout(() => window.nefesDinleme(window.__mikIzin === 'acik' ? 'dinliyor' : 'izin-yok'), 20);
@@ -50,8 +55,207 @@ window.__mikIzin = 'kapali';
 window.__mikVer = true;
 """
 
+API_ANAHTARI = 'AIzaSyBBkKrSm7xFkXMC9lMcPPxJEpLQKNDO-0o'
+NO_ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+
+
+def uye_no(uid):
+    """Bilgi Odası'nın test/uyeno_test.py'sindeki formülün aynısı: aynı kişinin bütün uygulamalarda aynı numarası olur."""
+    b = hashlib.sha256(('bilgi-odasi-uye:' + uid).encode()).digest()
+    n = int.from_bytes(b[:5], 'big')
+    t = ''
+    for _ in range(8):
+        t = NO_ABC[n % 32] + t
+        n //= 32
+    return t[:4] + '-' + t[4:]
+
+
+class SahteFirebase:
+    """Denemeler için sahte Firebase; Bilgi Odası'nın test/fake_firebase.py'sinden (eşzamanlı Playwright için) uyarlandı.
+    Identity Toolkit, securetoken ve Firestore'un Nefes'in kullandığı kadarı.
+    users/{uid}: üye yalnızca kendi kaydını kendi e-postasıyla yazar (ad en çok 40 harf, en çok 5 eski ad, since ve last 10 harf,
+    updatedAt sunucu saatiyle), kendi kaydını okur ve siler; firestore.rules'taki users/ bölümünün denetimi.
+    stats/{uid} ve interest/{uid}: üye yalnızca kendi belgesini siler. Başka her Firestore isteği reddedilir ve sayılır."""
+    CORS = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS'}
+    RED = {'error': {'code': 403, 'status': 'PERMISSION_DENIED', 'message': 'Missing or insufficient permissions.'}}
+
+    def __init__(self):
+        self.users = {}      # e-posta -> {uid, password, name, verified, created}
+        self.tokens = {}     # idToken -> e-posta
+        self.refresh = {}    # refreshToken -> e-posta
+        self.members = {}    # uid -> Firestore alanları (yöneticinin üye listesi)
+        self.oob = []
+        self.silinen = []
+        self.uye_yazma = 0
+        self.red = 0
+        self.diger = []      # Nefes'in dokunmaması gereken Firestore istekleri
+        self.istek_sayisi = 0
+        self.created_ms = 1795683600000  # 2026-11-26 09:00 UTC (lookup'ta createdAt)
+
+    def kullanici_ekle(self, email, password, name, verified=False):
+        self.users[email] = {'uid': 'u' + uuid.uuid4().hex[:10], 'password': password, 'name': name, 'verified': verified, 'created': self.created_ms}
+        return self.users[email]['uid']
+
+    def issue(self, email):
+        tid, rt = 'id-' + uuid.uuid4().hex, 'rt-' + uuid.uuid4().hex
+        self.tokens[tid] = email
+        self.refresh[rt] = email
+        return tid, rt
+
+    def auth_json(self, email):
+        u = self.users[email]
+        tid, rt = self.issue(email)
+        return {'localId': u['uid'], 'email': email, 'displayName': u['name'], 'idToken': tid, 'refreshToken': rt, 'expiresIn': '3600'}
+
+    def reply(self, route, status, body):
+        route.fulfill(status=status, body=json.dumps(body), headers=dict(self.CORS, **{'Content-Type': 'application/json'}))
+
+    def err(self, route, msg, status=400):
+        self.reply(route, status, {'error': {'code': status, 'message': msg}})
+
+    def isle(self, route):
+        rq = route.request
+        if rq.method == 'OPTIONS':
+            route.fulfill(status=204, headers=self.CORS, body='')
+            return
+        self.istek_sayisi += 1
+        u = urlparse(rq.url)
+        if parse_qs(u.query).get('key', [''])[0] != API_ANAHTARI:
+            return self.err(route, 'API_KEY_INVALID')
+        if u.netloc == 'securetoken.googleapis.com':
+            rt = parse_qs(rq.post_data or '').get('refresh_token', [''])[0]
+            email = self.refresh.get(rt)
+            if not email or email not in self.users:
+                return self.err(route, 'INVALID_REFRESH_TOKEN')
+            tid, nrt = self.issue(email)
+            return self.reply(route, 200, {'id_token': tid, 'refresh_token': nrt, 'expires_in': '3600', 'user_id': self.users[email]['uid']})
+        if u.netloc == 'firestore.googleapis.com':
+            if not u.path.startswith('/v1/projects/bilgi-odasi/databases/(default)/documents'):
+                self.diger.append((rq.method, u.path))
+                return self.reply(route, 403, self.RED)
+            email = self.tokens.get((rq.headers.get('authorization') or '').replace('Bearer ', ''))
+            uid = self.users[email]['uid'] if email in self.users else None
+            yol = u.path.split('/documents')[-1]
+            if yol == ':commit':
+                w = json.loads(rq.post_data)['writes']
+                ad = w[0].get('update', {}).get('name', '') if len(w) == 1 else ''
+                if '/documents/users/' not in ad:
+                    self.diger.append(('commit', ad))
+                    return self.reply(route, 403, self.RED)
+                doc_uid = ad.split('/documents/users/')[-1]
+                f = w[0]['update'].get('fields') or {}
+                tr = w[0].get('updateTransforms') or []
+                names = ((f.get('names') or {}).get('arrayValue') or {}).get('values')
+                sv = lambda k: (f.get(k) or {}).get('stringValue')
+                iyi = (uid and doc_uid == uid and set(f) <= {'name', 'email', 'names', 'since', 'last'}
+                       and sv('name') is not None and len(sv('name')) <= 40 and sv('email') == (email or '').lower()
+                       and 'names' in f and len(names or []) <= 5 and len(sv('since') or '') == 10 and len(sv('last') or '') == 10
+                       and any(t.get('fieldPath') == 'updatedAt' and t.get('setToServerValue') == 'REQUEST_TIME' for t in tr))
+                if not iyi:
+                    self.red += 1
+                    return self.reply(route, 403, self.RED)
+                self.members[doc_uid] = dict(f, updatedAt={'timestampValue': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())})
+                self.uye_yazma += 1
+                return self.reply(route, 200, {'writeResults': [{}], 'commitTime': 'now'})
+            parca = yol.strip('/').split('/')
+            if len(parca) == 2 and parca[0] == 'users' and rq.method == 'GET':
+                if not uid or parca[1] != uid:
+                    return self.reply(route, 403, self.RED)
+                if parca[1] not in self.members:
+                    return self.reply(route, 404, {'error': {'code': 404, 'status': 'NOT_FOUND', 'message': 'not found'}})
+                return self.reply(route, 200, {'name': 'projects/bilgi-odasi/databases/(default)/documents/users/' + parca[1], 'fields': self.members[parca[1]]})
+            if len(parca) == 2 and parca[0] in ('users', 'stats', 'interest') and rq.method == 'DELETE':
+                if not uid or parca[1] != uid:
+                    return self.reply(route, 403, self.RED)
+                self.silinen.append(parca[0] + '/' + parca[1])
+                if parca[0] == 'users':
+                    self.members.pop(parca[1], None)
+                return self.reply(route, 200, {})
+            self.diger.append((rq.method, yol))
+            return self.reply(route, 403, self.RED)
+        op = u.path.split('accounts:')[-1]
+        b = json.loads(rq.post_data or '{}')
+        if op == 'signUp':
+            e = b['email'].lower()
+            if e in self.users:
+                return self.err(route, 'EMAIL_EXISTS')
+            if len(b['password']) < 6:
+                return self.err(route, 'WEAK_PASSWORD : Password should be at least 6 characters')
+            self.kullanici_ekle(e, b['password'], '')
+            return self.reply(route, 200, self.auth_json(e))
+        if op == 'signInWithPassword':
+            e = b['email'].lower()
+            if e not in self.users or self.users[e]['password'] != b['password']:
+                return self.err(route, 'INVALID_LOGIN_CREDENTIALS')
+            return self.reply(route, 200, self.auth_json(e))
+        tok_email = self.tokens.get(b.get('idToken', ''))
+        if op == 'update':
+            if not tok_email or tok_email not in self.users:
+                return self.err(route, 'INVALID_ID_TOKEN')
+            if 'displayName' in b:
+                self.users[tok_email]['name'] = b.get('displayName', '')
+            if b.get('password'):
+                self.users[tok_email]['password'] = b['password']
+            return self.reply(route, 200, self.auth_json(tok_email))
+        if op == 'sendOobCode':
+            loc = rq.headers.get('x-firebase-locale')
+            if b['requestType'] == 'VERIFY_EMAIL':
+                if not tok_email:
+                    return self.err(route, 'INVALID_ID_TOKEN')
+                self.oob.append(('VERIFY_EMAIL', tok_email, loc))
+                return self.reply(route, 200, {'email': tok_email})
+            self.oob.append(('PASSWORD_RESET', b['email'].lower(), loc))
+            return self.reply(route, 200, {'email': b['email']})
+        if op == 'lookup':
+            if not tok_email or tok_email not in self.users:
+                return self.err(route, 'USER_NOT_FOUND')
+            x = self.users[tok_email]
+            return self.reply(route, 200, {'users': [{'localId': x['uid'], 'email': tok_email, 'emailVerified': x['verified'], 'displayName': x['name'], 'createdAt': str(x['created'])}]})
+        if op == 'delete':
+            if not tok_email or tok_email not in self.users:
+                return self.err(route, 'INVALID_ID_TOKEN')
+            del self.users[tok_email]
+            return self.reply(route, 200, {})
+        self.err(route, 'UNKNOWN_OP')
+
+
+def alanlar(d):
+    """Firestore alan biçimine çevir (denemelerde hazır üye kaydı için)."""
+    out = {}
+    for k, v in d.items():
+        if isinstance(v, list):
+            out[k] = {'arrayValue': {'values': [{'stringValue': x} for x in v]}} if v else {'arrayValue': {}}
+        else:
+            out[k] = {'stringValue': v}
+    return out
+
+
+def oku(f):
+    """Firestore alanlarından düz sözlük."""
+    out = {}
+    for k, v in f.items():
+        if 'stringValue' in v:
+            out[k] = v['stringValue']
+        elif 'arrayValue' in v:
+            out[k] = [x.get('stringValue') for x in v['arrayValue'].get('values', [])]
+        else:
+            out[k] = v
+    return out
+
+
 hatalar = []
 kontroller = []
+
+
+def konsol(m, etiket=''):
+    """Sayfanın konsol hataları denemeyi düşürür; sahte Firebase'in beklenen hata cevapları (yanlış şifre, henüz olmayan
+    üye kaydı gibi) tarayıcının "Failed to load resource" satırı olarak düşer, onlar sayılmaz."""
+    if m.type != 'error':
+        return
+    url = m.location.get('url', '') if isinstance(m.location, dict) else ''
+    if 'Failed to load resource' in m.text and 'googleapis.com' in url:
+        return
+    hatalar.append('console' + etiket + ': ' + m.text)
 
 
 def kontrol(ad, kosul, ayrinti=''):
@@ -82,9 +286,11 @@ def main():
         baglam = tarayici.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True,
                                       has_touch=True, locale='tr-TR', timezone_id='Europe/Istanbul')
         baglam.add_init_script(SAHTE_KOPRU)
+        fb = SahteFirebase()
+        baglam.route('**/*.googleapis.com/**', fb.isle)
         sayfa = baglam.new_page()
         sayfa.on('pageerror', lambda e: hatalar.append('pageerror: ' + str(e)))
-        sayfa.on('console', lambda m: hatalar.append('console: ' + m.text) if m.type == 'error' else None)
+        sayfa.on('console', konsol)
         baslangic = datetime.datetime(2026, 12, 7, 8, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=3)))
         sayfa.clock.install(time=baslangic)
         sayfa.goto(f'http://127.0.0.1:{PORT}/index.html')
@@ -101,6 +307,8 @@ def main():
         kontrol('Tüm Egzersizler kutusunda Ekle var', sayfa.locator('#tumEgzersizler [data-id="nefes-uzatma"] .btn-ekle').inner_text().strip() == 'Ekle')
         kontrol('Tarih yazısı', sayfa.locator('#tarih').inner_text() == '7 Aralık, Pazartesi', sayfa.locator('#tarih').inner_text())
         kontrol('Tema köprüye bildirildi', ['tema', 'gunduz'] in sayfa.evaluate('window.__kopru'))
+        kontrol('Yeni kurulumda Yenilikler penceresi çıkmaz', sayfa.locator('#diyalogPerde').is_hidden())
+        kontrol('Hesapsız açılış: sunucuya hiç istek gitmez', fb.istek_sayisi == 0 and sayfa.evaluate('NEFES.oturum()') is None)
 
         print('2) Kutuya dokununca yapılış penceresi')
         sayfa.locator('#tumEgzersizler [data-id="nefes-uzatma"] h3').click()
@@ -234,6 +442,18 @@ def main():
         g('13-ayarlar-gunduz')
         kontrol('Ayarlar: sürüm', 'Nefes 1.0.1' in sayfa.locator('#sayfa-ayarlar').inner_text())
         kontrol('Ayarlar: tam vaktinde satırı', sayfa.locator('[data-eylem="kesin-alarm"]').count() == 1)
+        kontrol('Ayarlar: en üstte Hesap bölümü (hesapsız)', sayfa.locator('#sayfa-ayarlar .bolum').first.locator('h2').inner_text() == 'Hesap'
+                and 'Üye ol ya da giriş yap' in sayfa.locator('#sayfa-ayarlar [data-eylem="hesap-ac"]').inner_text())
+        bag = sayfa.evaluate("[...document.querySelectorAll('#sayfa-ayarlar a.ayar-sira')].map(a => a.getAttribute('href'))")
+        kontrol('Ayarlar: Gizlilik Politikası ve Hesap silme bağlantıları', bag == ['https://samirizaarpaci-prog.github.io/nefes/gizlilik.html', 'https://samirizaarpaci-prog.github.io/nefes/hesap-silme.html'], bag)
+        sayfa.locator('[data-eylem="yenilikler"]').click()
+        bekle(300)
+        g('13b-yenilikler')
+        ytxt = sayfa.locator('#diyalog').inner_text()
+        kontrol('Ayarlar → Yenilikler: bütün sürümler', 'Yenilikler' in ytxt and 'Sürüm 1.0.6' in ytxt and 'Sürüm 1.0.1' in ytxt and 'Hesabım' in ytxt, ytxt[:200])
+        sayfa.locator('#diyalogPerde').click(position={'x': 8, 'y': 8})
+        bekle(300)
+        kontrol('Yenilikler dışına dokununca kapanır', sayfa.locator('#diyalogPerde').is_hidden())
         sayfa.locator('[data-tema="gece"]').click()
         bekle(400)
         g('14-ayarlar-gece')
@@ -588,6 +808,236 @@ def main():
         kontrol('Yeniden dokununca kapanır', ic_yukseklik() == 0, ic_yukseklik())
         kontrol('Geri tuşu: Merdiven → Egzersizler', sayfa.evaluate('window.nefesGeri()') is True and not sayfa.locator('#sayfa-egzersizler').is_hidden())
 
+        print('21) Üyelik (isteğe bağlı): Hesabım')
+        yazi = lambda s: sayfa.locator(s).inner_text()
+
+        def bekle_ki(kosul, sure=8000):  # sunucu cevabını bekle (sahte saat ve gerçek zaman birlikte)
+            for _ in range(sure // 100):
+                if (kosul() if callable(kosul) else sayfa.evaluate(kosul)):
+                    return True
+                bekle(100)
+            return False
+
+        def gonder():
+            sayfa.locator('#hGonder').click()
+            bekle_ki("!document.querySelector('#hGonder') || !document.querySelector('#hGonder').disabled")
+            bekle(200)
+
+        def son_uye_kaydi(uid):
+            return oku(fb.members[uid]) if uid in fb.members else None
+
+        eklenen_once = sayfa.evaluate('NEFES.durum.eklenen.slice()')
+        bugun = sayfa.evaluate('NEFES.gunAnahtari()')
+        sayfa.locator('[data-sekme="ayarlar"]').click()
+        bekle(300)
+        g('50-ayarlar-hesapsiz')
+        sayfa.locator('#sayfa-ayarlar [data-eylem="hesap-ac"]').click()
+        bekle(400)
+        kontrol('Hesabım açılır: Giriş yap', sayfa.locator('#hesapEkrani').is_visible() and yazi('#hBaslik') == 'Giriş yap')
+        kontrol('Bilgi Odası/Hareket hesabıyla girilebilir notu', 'Bilgi Odası ya da Hareket hesabın varsa' in yazi('#hGovde'))
+        kontrol('Üyelik isteğe bağlı notu', 'Üyelik isteğe bağlı' in yazi('#hGovde'))
+        g('51-giris-yap')
+        kontrol('Geri tuşu Hesabım\'ı kapatır', sayfa.evaluate('window.nefesGeri()') is True)
+        bekle(400)
+        kontrol('Hesabım kapandı, Ayarlar açık', sayfa.locator('#hesapEkrani').is_hidden() and not sayfa.locator('#sayfa-ayarlar').is_hidden())
+        sayfa.locator('#sayfa-ayarlar [data-eylem="hesap-ac"]').click()
+        bekle(400)
+
+        print('21a) Üye ol: doğum tarihi, veli izni, şifre')
+        sayfa.locator('[data-eylem="h-sekme"][data-v="uye"]').click()
+        bekle(200)
+        kontrol('Üye ol: önce doğum tarihi sorulur', 'Önce doğum tarihini seç.' in yazi('#hGovde') and yazi('#hBaslik') == 'Üye ol')
+        kontrol('Doğum tarihi telefonda kalır notu', 'hiçbir yere gönderilmez' in yazi('#hGovde'))
+        sayfa.locator('[data-eylem="h-yas-devam"]').click()
+        bekle(100)
+        kontrol('Doğum tarihi seçilmeden geçilmez', 'Doğum ayını ve yılını seç.' in yazi('#hGovde'))
+        sayfa.select_option('#hAy', '5')
+        sayfa.select_option('#hYil', '2012')
+        g('52-dogum-tarihi')
+        sayfa.locator('[data-eylem="h-yas-devam"]').click()
+        bekle(200)
+        kontrol('18 yaşından küçük: Velim izin verdi anahtarı', sayfa.locator('#hVeli').count() == 1)
+        sayfa.fill('#hAd', 'Sami')
+        sayfa.fill('#hEposta', 'sami@ornek.com')
+        sayfa.fill('#hSifre', 'kisa123')
+        sayfa.locator('#hGonder').click()
+        bekle(100)
+        kontrol('Veli izni olmadan üye olunmaz', 'velinin izni' in yazi('#hGovde'))
+        sayfa.locator('.veli-satir').click()
+        bekle(100)
+        kontrol('Veli izni açıldı', sayfa.locator('#hVeli').is_checked())
+        sayfa.locator('#hGonder').click()
+        bekle(100)
+        kontrol('Şifre en az 8 karakter', 'Şifre en az 8 karakter olmalı.' in yazi('#hGovde'))
+        kontrol('Hata sonrası yazılanlar kaybolmaz', sayfa.input_value('#hAd') == 'Sami' and sayfa.input_value('#hEposta') == 'sami@ornek.com')
+        sayfa.locator('#hSifre').fill('nefes1234')
+        sayfa.locator('.sifre-goz').click()
+        kontrol('Şifreyi göster', sayfa.get_attribute('#hSifre', 'type') == 'text')
+        g('53-uye-ol')
+        gonder()
+        kontrol('Üye olundu', bekle_ki("!!(NEFES.oturum() && NEFES.oturum().no)"))
+        bekle(300)
+        uid = fb.users['sami@ornek.com']['uid']
+        kontrol('Hesap Firebase\'de, adıyla', fb.users['sami@ornek.com']['name'] == 'Sami' and fb.users['sami@ornek.com']['password'] == 'nefes1234')
+        kontrol('Türkçe doğrulama e-postası gönderildi', ('VERIFY_EMAIL', 'sami@ornek.com', 'tr') in fb.oob, fb.oob)
+        kontrol('Bildirim: Hesabın oluşturuldu', 'Hesabın oluşturuldu' in yazi('#tost'))
+        bekle_ki(lambda: fb.uye_yazma >= 1)
+        uk = son_uye_kaydi(uid)
+        kontrol('Üye kaydı yazıldı (users/uid): ad, e-posta, eski adlar, katıldığı ve son açtığı gün',
+                uk and uk['name'] == 'Sami' and uk['email'] == 'sami@ornek.com' and uk['names'] == [] and uk['since'] == bugun and uk['last'] == bugun
+                and set(fb.members[uid]) == {'name', 'email', 'names', 'since', 'last', 'updatedAt'}, uk)
+        kontrol('Hesabım: ad, e-posta, Doğrulanmadı', 'Sami' in yazi('#hKim') and 'sami@ornek.com' in yazi('#hKim') and yazi('#hDogrulama') == 'Doğrulanmadı')
+        kontrol('E-postanı doğrula notu', sayfa.locator('#hDogrula').count() == 1)
+        no = uye_no(uid)
+        kontrol('Üye No Bilgi Odası\'nın formülüyle aynı', yazi('#hUyeNo') == 'Üye No: ' + no and sayfa.evaluate('NEFES.oturum().no') == no, [yazi('#hUyeNo'), no])
+        st = sayfa.evaluate("""() => { const e = document.querySelector('#hUyeNo'); return { fs: parseFloat(getComputedStyle(e).fontSize), son: document.querySelector('#hGovde').lastElementChild === e }; }""")
+        kontrol('Üye No küçük yazıyla, en altta', st['fs'] <= 13 and st['son'], st)
+        kontrol('Üye No sayfadaki hesaplamayla da aynı', sayfa.evaluate('NEFES.uyeNo(%s)' % json.dumps(uid)) == no)
+        g('54-hesabim-dogrulanmadi')
+        sayfa.locator('#hUyeNo').click()
+        bekle(200)
+        kontrol('Üye No\'ya dokununca kopyalanır', ['kopyala', no] in sayfa.evaluate('window.__kopru') and 'Üye No kopyalandı' in yazi('#tost'))
+        sayfa.locator('[data-eylem="h-dogruladim"]').click()
+        bekle_ki("!document.querySelector('[data-eylem=\"h-dogruladim\"]').disabled")
+        kontrol('Doğrulamadan "Doğruladım": henüz değil', 'Henüz doğrulanmamış' in yazi('#hGovde'))
+        sayfa.locator('[data-eylem="h-yeniden"]').click()
+        bekle_ki("!document.querySelector('[data-eylem=\"h-yeniden\"]').disabled")
+        kontrol('Doğrulama e-postası yeniden', len([x for x in fb.oob if x[0] == 'VERIFY_EMAIL']) == 2 and 'yeniden gönderdik' in yazi('#hGovde'))
+        fb.users['sami@ornek.com']['verified'] = True
+        sayfa.locator('[data-eylem="h-dogruladim"]').click()
+        bekle_ki("!document.querySelector('#hDogrula')")
+        bekle(100)
+        kontrol('Doğrulandı', 'E-postan doğrulandı.' in yazi('#hGovde') and 'Doğrulandı' in yazi('#hDogrulama'))
+        g('55-hesabim-dogrulandi')
+
+        print('21b) Adımı değiştir, şifremi değiştir')
+        sayfa.locator('[data-eylem="h-ad"]').click()
+        bekle(300)
+        sayfa.fill('#dAd', '  ')
+        sayfa.locator('[data-eylem="h-ad-kaydet"]').click()
+        bekle(100)
+        kontrol('Ad boş olamaz', 'Adını yaz.' in yazi('#diyalog'))
+        sayfa.fill('#dAd', 'Sami Rıza')
+        g('56-ad-degistir')
+        yazma_once = fb.uye_yazma
+        sayfa.locator('[data-eylem="h-ad-kaydet"]').click()
+        bekle_ki("document.querySelector('#diyalogPerde').hidden")
+        kontrol('Ad değişti (Firebase\'de de)', fb.users['sami@ornek.com']['name'] == 'Sami Rıza' and 'Sami Rıza' in yazi('#hKim') and 'Üye numaran aynı kaldı' in yazi('#tost'))
+        bekle_ki(lambda: fb.uye_yazma > yazma_once)
+        uk = son_uye_kaydi(uid)
+        kontrol('Üye kaydında yeni ad, eskisi eski adlarda', uk['name'] == 'Sami Rıza' and uk['names'] == ['Sami'], uk)
+        kontrol('Ad değişince Üye No aynı', yazi('#hUyeNo') == 'Üye No: ' + no)
+        sayfa.locator('[data-eylem="h-sifre"]').click()
+        bekle(300)
+        sayfa.fill('#dEski', 'yanlis1234')
+        sayfa.fill('#dYeni', 'kisa')
+        sayfa.locator('[data-eylem="h-sifre-kaydet"]').click()
+        bekle(100)
+        kontrol('Yeni şifre en az 8 karakter', 'Yeni şifre en az 8 karakter olmalı.' in yazi('#diyalog'))
+        sayfa.fill('#dYeni', 'yenisifre1')
+        sayfa.fill('#dYeni2', 'yenisifre2')
+        sayfa.locator('[data-eylem="h-sifre-kaydet"]').click()
+        bekle(100)
+        kontrol('Yeni şifreler aynı olmalı', 'Yeni şifreler aynı değil' in yazi('#diyalog'))
+        sayfa.fill('#dYeni2', 'yenisifre1')
+        sayfa.locator('[data-eylem="h-sifre-kaydet"]').click()
+        bekle_ki("!document.querySelector('[data-eylem=\"h-sifre-kaydet\"]') || !document.querySelector('[data-eylem=\"h-sifre-kaydet\"]').disabled")
+        kontrol('Eski şifre yanlışsa değişmez', 'Eski şifre yanlış.' in yazi('#diyalog') and fb.users['sami@ornek.com']['password'] == 'nefes1234')
+        g('57-sifre-degistir')
+        sayfa.fill('#dEski', 'nefes1234')
+        sayfa.locator('[data-eylem="h-sifre-kaydet"]').click()
+        bekle_ki("document.querySelector('#diyalogPerde').hidden")
+        kontrol('Şifre değişti', fb.users['sami@ornek.com']['password'] == 'yenisifre1' and 'Şifren değişti' in yazi('#tost'))
+        kontrol('Şifre değişince oturum sürer', sayfa.evaluate('NEFES.oturum() && NEFES.oturum().uid') == uid)
+
+        print('21c) Çıkış, yanlış şifre, şifremi unuttum')
+        sayfa.locator('[data-eylem="h-cikis"]').click()
+        bekle(300)
+        kontrol('Çıkış yapıldı; Hesabım giriş ekranına döndü', sayfa.evaluate('NEFES.oturum()') is None and yazi('#hBaslik') == 'Giriş yap' and 'Çıkış yapıldı' in yazi('#tost'))
+        kontrol('Çıkışta egzersiz kayıtları yerinde', sayfa.evaluate('NEFES.durum.eklenen.slice()') == eklenen_once)
+        kontrol('Oturum telefondan silindi', sayfa.evaluate("localStorage.getItem('nefes.oturum')") is None)
+        sayfa.fill('#hEposta', 'sami@ornek.com')
+        sayfa.fill('#hSifre', 'nefes1234')
+        gonder()
+        kontrol('Eski şifreyle girilmez', 'E-posta ya da şifre yanlış.' in yazi('#hGovde') and sayfa.evaluate('NEFES.oturum()') is None)
+        sayfa.fill('#hEposta', '')
+        sayfa.locator('[data-eylem="h-unuttum"]').click()
+        bekle(100)
+        kontrol('Şifremi unuttum: önce e-posta', 'Önce e-posta adresini yaz.' in yazi('#hGovde'))
+        sayfa.fill('#hEposta', 'Sami@Ornek.com')
+        sayfa.locator('[data-eylem="h-unuttum"]').click()
+        bekle_ki("!document.querySelector('[data-eylem=\"h-unuttum\"]').disabled")
+        kontrol('Türkçe şifre yenileme e-postası', ('PASSWORD_RESET', 'sami@ornek.com', 'tr') in fb.oob and 'şifre yenileme bağlantısını' in yazi('#hGovde'), fb.oob)
+        g('58-sifremi-unuttum')
+
+        print('21d) Bilgi Odası\'nda açılmış hesapla giriş')
+        uid2 = fb.kullanici_ekle('ayse@ornek.com', 'bilgi1234', 'Ayşe Yılmaz', verified=True)
+        fb.members[uid2] = alanlar({'name': 'Ayşe', 'email': 'ayse@ornek.com', 'names': ['Ayşecik'], 'since': '2026-11-26', 'last': '2026-12-01'})
+        fb.members[uid2]['updatedAt'] = {'timestampValue': '2026-12-01T10:00:00Z'}
+        yazma_once = fb.uye_yazma
+        sayfa.fill('#hEposta', 'ayse@ornek.com')
+        sayfa.fill('#hSifre', 'bilgi1234')
+        gonder()
+        kontrol('Bilgi Odası hesabıyla girildi', sayfa.evaluate('NEFES.oturum() && NEFES.oturum().uid') == uid2 and 'Giriş yapıldı' in yazi('#tost'))
+        kontrol('Hesabım: Doğrulandı (Bilgi Odası\'nda doğrulanmış)', 'Doğrulandı' in yazi('#hDogrulama') and 'Ayşe Yılmaz' in yazi('#hKim'))
+        bekle_ki(lambda: fb.uye_yazma > yazma_once)
+        bekle_ki("!!NEFES.oturum().no")
+        uk = son_uye_kaydi(uid2)
+        kontrol('Mevcut üye kaydı: katıldığı gün korunur, eski ad eklenir, son açılış bugün',
+                uk['name'] == 'Ayşe Yılmaz' and uk['names'] == ['Ayşe', 'Ayşecik'] and uk['since'] == '2026-11-26' and uk['last'] == bugun, uk)
+        kontrol('Ayşe\'nin Üye No\'su da aynı formülle', yazi('#hUyeNo') == 'Üye No: ' + uye_no(uid2))
+        kontrol('Girişte egzersiz kayıtları aynı kalır', sayfa.evaluate('NEFES.durum.eklenen.slice()') == eklenen_once)
+        sayfa.evaluate('window.nefesOnPlan()')
+        bekle(300)
+        kontrol('Aynı gün yeniden açılınca üye kaydı tekrar yazılmaz', fb.uye_yazma == yazma_once + 1, fb.uye_yazma - yazma_once)
+        sayfa.evaluate('window.nefesGeri()')
+        bekle(400)
+        kontrol('Ayarlar\'da hesap satırı: ad ve e-posta', 'Ayşe Yılmaz' in yazi('#sayfa-ayarlar [data-eylem="hesap-ac"]') and 'ayse@ornek.com' in yazi('#sayfa-ayarlar [data-eylem="hesap-ac"]'))
+        g('59-ayarlar-hesapli')
+
+        print('21e) Hesabımı sil')
+        sayfa.locator('#sayfa-ayarlar [data-eylem="hesap-ac"]').click()
+        bekle(400)
+        sayfa.locator('[data-eylem="h-sil"]').click()
+        bekle(300)
+        dt = yazi('#diyalog')
+        kontrol('Silme penceresi: ortak hesap uyarısı', 'Bilgi Odası' in dt and 'Hareket' in dt and 'sınıf' in dt and 'Egzersiz kayıtların bu telefonda kalır' in dt, dt[:200])
+        sayfa.locator('#diyalogPerde').click(position={'x': 8, 'y': 8})
+        bekle(300)
+        kontrol('Dışına dokununca kapanmaz', sayfa.locator('#diyalogPerde').is_visible())
+        sayfa.locator('[data-eylem="h-sil-onay"]').click()
+        bekle(100)
+        kontrol('Şifresiz silinmez', 'Onay için şifreni yaz.' in yazi('#diyalog'))
+        sayfa.fill('#dSilSifre', 'yanlis1234')
+        sayfa.locator('[data-eylem="h-sil-onay"]').click()
+        bekle_ki("!document.querySelector('[data-eylem=\"h-sil-onay\"]') || !document.querySelector('[data-eylem=\"h-sil-onay\"]').disabled")
+        kontrol('Yanlış şifreyle silinmez', 'Şifre yanlış.' in yazi('#diyalog') and 'ayse@ornek.com' in fb.users)
+        g('60-hesap-sil')
+        sayfa.fill('#dSilSifre', 'bilgi1234')
+        sayfa.locator('[data-eylem="h-sil-onay"]').click()
+        bekle_ki(lambda: 'ayse@ornek.com' not in fb.users)
+        bekle(500)
+        kontrol('Hesap silindi (giriş hesabı)', 'ayse@ornek.com' not in fb.users and sayfa.evaluate('NEFES.oturum()') is None)
+        kontrol('Üye kaydı ve öteki kayıtlar da silindi', uid2 not in fb.members and {'users/' + uid2, 'stats/' + uid2, 'interest/' + uid2} <= set(fb.silinen), fb.silinen)
+        kontrol('Silince Hesabım kapanır, bildirim', sayfa.locator('#hesapEkrani').is_hidden() and 'Hesabın silindi' in yazi('#tost'))
+        kontrol('Silince egzersiz kayıtları yerinde', sayfa.evaluate('NEFES.durum.eklenen.slice()') == eklenen_once)
+        kontrol('Ayarlar: hesapsız satır', 'Üye ol ya da giriş yap' in yazi('#sayfa-ayarlar [data-eylem="hesap-ac"]'))
+
+        print('21f) Hesap başka yerde silinirse oturum kapanır')
+        sayfa.locator('#sayfa-ayarlar [data-eylem="hesap-ac"]').click()
+        bekle(400)
+        sayfa.fill('#hEposta', 'sami@ornek.com')
+        sayfa.fill('#hSifre', 'yenisifre1')
+        gonder()
+        kontrol('Yeniden giriş', sayfa.evaluate('NEFES.oturum() && NEFES.oturum().uid') == uid)
+        bekle(300)
+        del fb.users['sami@ornek.com']
+        sayfa.reload()
+        bekle(300)
+        kontrol('Açılışta hesap yoksa oturum sessizce kapanır', bekle_ki("NEFES.oturum() === null") and sayfa.evaluate("localStorage.getItem('nefes.oturum')") is None)
+        kontrol('Egzersiz kayıtları yine yerinde', sayfa.evaluate('NEFES.durum.eklenen.slice()') == eklenen_once)
+        kontrol('Nefes Firestore\'da yalnızca users/ kaydını kullanır (başka koleksiyon yok)', fb.diger == [] and fb.red == 0, [fb.diger, fb.red])
+
         print('19) Eski sürümün kaydı')
         b2 = tarayici.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True,
                                   locale='tr-TR', timezone_id='Europe/Istanbul')
@@ -596,12 +1046,21 @@ def main():
                                          'gunler': {'2026-12-05': 10, '2026-12-06': 10, '2026-12-07': 3}, 'rekor': 12,
                                          'sonTurlar': [{'gun': '2026-12-07', 'tut': 12, 'oncekiRekor': 10}]}}}
         b2.add_init_script(SAHTE_KOPRU + "\nif (!localStorage.getItem('nefes.durum.v1')) localStorage.setItem('nefes.durum.v1', " + json.dumps(json.dumps(eski)) + ");")
+        b2.route('**/*.googleapis.com/**', fb.isle)
         s2 = b2.new_page()
         s2.on('pageerror', lambda e: hatalar.append('pageerror (eski): ' + str(e)))
+        s2.on('console', lambda m: konsol(m, ' (eski)'))
         s2.clock.install(time=datetime.datetime(2026, 12, 7, 10, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=3))))
         s2.goto(f'http://127.0.0.1:{PORT}/index.html')
         s2.clock.pause_at(datetime.datetime(2026, 12, 7, 10, 0, 1, tzinfo=datetime.timezone(datetime.timedelta(hours=3))))
         s2.clock.run_for(300)
+        s2.wait_for_timeout(300)
+        yt = s2.locator('#diyalog').inner_text() if s2.locator('#diyalogPerde').is_visible() else ''
+        s2.screenshot(path=os.path.join(CIKTI, '41a-guncellendi.png'))
+        kontrol('Güncelleyince Yenilikler bir kez: yalnızca 1.0.6', 'Nefes güncellendi' in yt and 'Sürüm 1.0.6' in yt and 'Sürüm 1.0.5' not in yt, yt[:160])
+        s2.locator('#diyalog [data-eylem="kapat-diyalog"]').click()
+        s2.clock.run_for(300)
+        kontrol('Görülen yenilik kaydedildi', s2.evaluate("localStorage.getItem('nefes.yenilik')") == '1.0.6')
         kontrol('Eski kayıt: seri 2, bugün 3/10', s2.locator('#egzersizlerim .alev b').inner_text() == '2' and '3' in s2.locator('#egzersizlerim .tur-sayi').inner_text())
         kontrol('Eski kayıt: geçmiş günlere hedef 10 yazıldı', s2.evaluate("NEFES.kayit('nefes-uzatma').hedefler['2026-12-05']") == 10)
         s2.locator('#egzersizlerim .btn-basla').click()
@@ -618,6 +1077,43 @@ def main():
         s2.screenshot(path=os.path.join(CIKTI, '41-merdiven-gunduz.png'))
         kontrol('Gündüz görünümünde Merdiven açılır', s2.evaluate("document.querySelector('#sayfa-merdiven .hafta-ic').offsetHeight") > 150)
         b2.close()
+
+        print('22) Telefonda eski adresten gelen kayıt (1.0.5 → 1.0.6)')
+        b3 = tarayici.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True,
+                                  locale='tr-TR', timezone_id='Europe/Istanbul')
+        b3.route('**/*.googleapis.com/**', fb.isle)
+        eski3 = {'surum': 1, 'tema': 'gece', 'ses': True, 'titresim': True, 'eklenen': ['4-7-8'],
+                 'egz': {'4-7-8': {'bildirim': {'acik': True, 'saat': '21:00'}, 'gunler': {'2026-12-06': 4, '2026-12-07': 2}, 'rekor': 0, 'sonTurlar': []}}}
+        b3.add_init_script(SAHTE_KOPRU + """
+window.NefesAndroid.eskiVeri = function () { return sessionStorage.getItem('__eskiSilindi') ? '' : %s; };
+window.NefesAndroid.eskiVeriSil = function () { window.__kopru.push(['eskiVeriSil']); sessionStorage.setItem('__eskiSilindi', '1'); };
+""" % json.dumps(json.dumps(eski3)))
+        s3 = b3.new_page()
+        s3.on('pageerror', lambda e: hatalar.append('pageerror (telefon eski): ' + str(e)))
+        s3.on('console', lambda m: konsol(m, ' (telefon eski)'))
+        t3 = datetime.datetime(2026, 12, 7, 20, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=3)))
+        s3.clock.install(time=t3)
+        s3.goto(f'http://127.0.0.1:{PORT}/index.html')
+        s3.clock.pause_at(t3 + datetime.timedelta(seconds=1))
+        s3.clock.run_for(300)
+        s3.wait_for_timeout(300)
+        kontrol('Telefonun sakladığı eski kayıt yeni adrese yazıldı', s3.evaluate("JSON.parse(localStorage.getItem('nefes.durum.v1')).eklenen") == ['4-7-8'])
+        kontrol('Telefondaki kopyası silindi', ['eskiVeriSil'] in s3.evaluate('window.__kopru'))
+        kontrol('Gece görünümü eski kayıttan geldi', s3.evaluate('document.body.dataset.tema') == 'gece')
+        kontrol('Güncelleme sonrası Yenilikler', 'Nefes güncellendi' in s3.locator('#diyalog').inner_text())
+        s3.screenshot(path=os.path.join(CIKTI, '61-guncellendi-gece.png'))
+        s3.locator('#diyalog [data-eylem="kapat-diyalog"]').click()
+        s3.clock.run_for(300)
+        kontrol('Eski kayıt: 4-7-8 Egzersizlerim\'de, seri 1, bugün 2/4', s3.locator('#egzersizlerim .benim[data-id="4-7-8"]').count() == 1
+                and s3.locator('#egzersizlerim .alev b').inner_text() == '1' and '2/4' in s3.locator('#egzersizlerim .tur-sayi').inner_text())
+        h3 = s3.evaluate("(() => { const l = window.__kopru.filter(x => x[0] === 'hatirlaticilar'); return l.length ? l[l.length - 1][1] : null; })()")
+        kontrol('Eski kaydın bildirim saati telefona gitti (21:00)', h3 and h3[0]['saat'] == '21:00', h3)
+        s3.reload()
+        s3.clock.run_for(300)
+        s3.wait_for_timeout(200)
+        kontrol('Yeniden açılınca Yenilikler çıkmaz, kayıt yerinde', s3.locator('#diyalogPerde').is_hidden() and s3.locator('#egzersizlerim .benim[data-id="4-7-8"]').count() == 1)
+        kontrol('Eski kayıt ikinci kez taşınmaz', ['eskiVeriSil'] not in s3.evaluate('window.__kopru'))
+        b3.close()
 
         tarayici.close()
     srv.shutdown()

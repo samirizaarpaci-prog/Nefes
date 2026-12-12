@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Günlük hatırlatma bildirimi için. İnternet izni yok: her şey telefonda kalır. -->
+    <!-- Yalnızca isteğe bağlı SRA Atölye hesabı (Bilgi Odası ve Hareket ile ortak üyelik) için. Egzersiz kayıtları telefonda kalır. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Günlük hatırlatma bildirimi için. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Telefon yeniden açılınca hatırlatmaları yeniden kurmak için. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

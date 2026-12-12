@@ -1,6 +1,8 @@
 package com.sraatolye.nefes;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
@@ -28,16 +30,23 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.window.OnBackInvokedDispatcher;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Nefes uygulamasının Android kabuğu.
@@ -45,9 +54,14 @@ import java.util.Locale;
  * geri tuşunu sayfaya iletir ve sayfanın istediği telefon işlerini yapar:
  * günlük bildirim, titreşim, egzersiz sırasında ekranı açık tutma, Gündüz/Gece görünümü
  * ve "Başla" deyince turu başlatmak için ses tanıma.
+ * Sayfa, https://appassets.androidplatform.net/ adresinden (telefonun içindeki dosyalardan) sunulur;
+ * böylece isteğe bağlı SRA Atölye hesabına (Firebase) giden istekler sıradan bir web sitesinden gidiyormuş gibi çalışır.
  */
 public class MainActivity extends Activity {
-    private static final String SAYFA = "file:///android_asset/index.html";
+    private static final String KOK_ALAN = "appassets.androidplatform.net";
+    private static final String SAYFA = "https://" + KOK_ALAN + "/index.html";
+    /** 1.0.5 ve öncesi sayfayı bu dosya adresinden açıyordu; o sürümlerin kayıtları bu adresin deposunda. */
+    private static final String ESKI_ADRES_SAYFASI = "file:///android_asset/tasima.html";
     private static final String BILDIRIM_IZNI = "android.permission.POST_NOTIFICATIONS";
     private static final int IZIN_KODU = 41;
     private static final String MIKROFON_IZNI = "android.permission.RECORD_AUDIO";
@@ -59,6 +73,11 @@ public class MainActivity extends Activity {
     private FrameLayout kok;
     private WebView web;
     private boolean sayfaHazir = false;
+    /** Eski sürümün kaydı okunurken true; okuma bir kez yapılır. */
+    private boolean eskiOkunuyor = false;
+    private boolean anaSayfaIstendi = false;
+    /** Okuma bir sebeple bitmezse sayfa yine de açılır (eski kayıt bir dahaki açılışta yeniden denenir). */
+    private final Runnable anaSayfayaGec = () -> anaSayfayiAc();
     private String bekleyenEgzersiz = null;
 
     // Ses tanıma: sayfa isteyince dinler, "Başla" duyunca sayfaya haber verir.
@@ -94,7 +113,12 @@ public class MainActivity extends Activity {
         Hatirlatici.kanalKur(this);
         Hatirlatici.hepsiniPlanla(this);
         bekleyenEgzersiz = egzersizAl(getIntent());
-        web.loadUrl(SAYFA);
+        if (Hatirlatici.tercihler(this).getBoolean("eskiKayitAlindi", false)) {
+            anaSayfayiAc();
+        } else {
+            web.loadUrl(ESKI_ADRES_SAYFASI); // önce eski sürümün kayıtları alınır, sonra sayfa açılır
+            el.postDelayed(anaSayfayaGec, 5000);
+        }
     }
 
     /** Ekran kenardan kenara çizilir; içerik durum çubuğu, gezinme çubuğu ve klavye kadar içeride durur. */
@@ -160,6 +184,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false); // adım değişince çalan kısa sesler için
         s.setTextZoom(Math.min(s.getTextZoom(), 125));
         s.setUserAgentString(s.getUserAgentString() + " NefesApp");
+        s.setAllowFileAccess(false); // sayfa dosya adresinden değil, aşağıdaki https kökünden gelir
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.addJavascriptInterface(new Kopru(), "NefesAndroid");
@@ -167,7 +192,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest istek) {
                 Uri u = istek.getUrl();
-                if ("file".equals(u.getScheme())) return false;
+                if (KOK_ALAN.equals(u.getHost()) || "file".equals(u.getScheme())) return false;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, u)); // dış bağlantılar tarayıcıda açılır
                 } catch (Exception e) {
@@ -176,8 +201,20 @@ public class MainActivity extends Activity {
                 return true;
             }
 
+            /** Sayfanın kendi dosyaları telefonun içinden gelir; hesap (Firebase) istekleri internete gider. */
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest istek) {
+                Uri u = istek.getUrl();
+                if (!KOK_ALAN.equals(u.getHost())) return null;
+                return dosyaVer(u.getPath());
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
+                if (url != null && url.startsWith("file:")) {
+                    eskiKayitAl();
+                    return;
+                }
                 sayfaHazir = true;
                 bekleyeniAc();
             }
@@ -329,6 +366,68 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             // ayar ekranı açılamadı
         }
+    }
+
+    // ───────────── Sayfanın dosyaları ve eski sürümün kayıtları ─────────────
+
+    /** https://appassets.androidplatform.net/yol isteğini telefonun içindeki assets/yol dosyasıyla karşılar. */
+    private WebResourceResponse dosyaVer(String yol) {
+        if (yol == null || yol.isEmpty() || "/".equals(yol)) yol = "/index.html";
+        if (yol.contains("..")) return bulunamadi();
+        try {
+            InputStream in = getAssets().open(yol.substring(1));
+            Map<String, String> basliklar = new HashMap<>();
+            basliklar.put("Cache-Control", "no-cache");
+            return new WebResourceResponse(dosyaTuru(yol), "utf-8", 200, "OK", basliklar, in);
+        } catch (IOException e) {
+            return bulunamadi();
+        }
+    }
+
+    private static WebResourceResponse bulunamadi() {
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(),
+                new ByteArrayInputStream(new byte[0]));
+    }
+
+    private static String dosyaTuru(String yol) {
+        String k = yol.toLowerCase(Locale.ROOT);
+        if (k.endsWith(".html")) return "text/html";
+        if (k.endsWith(".js")) return "text/javascript";
+        if (k.endsWith(".css")) return "text/css";
+        if (k.endsWith(".svg")) return "image/svg+xml";
+        if (k.endsWith(".png")) return "image/png";
+        if (k.endsWith(".json")) return "application/json";
+        return "application/octet-stream";
+    }
+
+    /**
+     * 1.0.5 ve öncesi sayfayı file:// adresinden açıyordu; kayıtlar o adresin deposunda ("nefes.durum.v1").
+     * Yeni adres o depoyu göremediği için kayıt bir kez buradan okunup saklanır; sayfa açılınca onu yeni adrese yazar.
+     */
+    private void eskiKayitAl() {
+        if (web == null || eskiOkunuyor || anaSayfaIstendi) return;
+        eskiOkunuyor = true;
+        web.evaluateJavascript("(function(){try{return localStorage.getItem('nefes.durum.v1')||''}catch(e){return ''}})()", sonuc -> {
+            if (anaSayfaIstendi) return; // süre dolmuş, sayfa zaten açıldı
+            String ham = "";
+            try {
+                Object v = new JSONArray("[" + sonuc + "]").opt(0);
+                if (v instanceof String) ham = (String) v;
+            } catch (Exception e) {
+                ham = "";
+            }
+            SharedPreferences.Editor d = Hatirlatici.tercihler(this).edit().putBoolean("eskiKayitAlindi", true);
+            if (!ham.isEmpty()) d.putString("eskiKayit", ham);
+            d.commit(); // sayfa açılınca hemen okunacak
+            anaSayfayiAc();
+        });
+    }
+
+    private void anaSayfayiAc() {
+        if (web == null || anaSayfaIstendi) return;
+        anaSayfaIstendi = true;
+        el.removeCallbacks(anaSayfayaGec);
+        web.loadUrl(SAYFA);
     }
 
     // ───────────── Sesle başlatma ("Başla") ─────────────
@@ -631,6 +730,31 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String surum() {
             return surumAdi();
+        }
+
+        /** Hesabım'daki Üye No'ya dokununca panoya kopyalanır. */
+        @JavascriptInterface
+        public boolean kopyala(String metin) {
+            if (metin == null || metin.isEmpty() || metin.length() > 200) return false;
+            try {
+                ClipboardManager pano = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (pano == null) return false;
+                pano.setPrimaryClip(ClipData.newPlainText("Üye No", metin));
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        /** Eski sürümden alınan kayıt (yoksa boş). Sayfa onu yeni adrese yazar. */
+        @JavascriptInterface
+        public String eskiVeri() {
+            return Hatirlatici.tercihler(getApplicationContext()).getString("eskiKayit", "");
+        }
+
+        @JavascriptInterface
+        public void eskiVeriSil() {
+            Hatirlatici.tercihler(getApplicationContext()).edit().remove("eskiKayit").apply();
         }
 
         @JavascriptInterface
