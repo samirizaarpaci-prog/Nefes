@@ -15,6 +15,7 @@
   --al:#11A08F; --al-z:rgba(17,160,143,.14);
   --tut:#5C68D8; --tut-z:rgba(92,104,216,.14);
   --ver:#2C8ED9; --ver-z:rgba(44,142,217,.14);
+  --bek:#B36F0A; --bek-z:rgba(179,111,10,.14);
   --alev-sonuk:#C3C7CE; --alev-yazi:#E9602C;
   --tehlike:#C2413A; --tehlike-z:rgba(194,65,58,.10);
   --golge:0 1px 2px rgba(16,24,40,.04),0 6px 20px rgba(16,24,40,.055);
@@ -30,6 +31,7 @@ body[data-tema="gece"]{
   --al:#2CC4AE; --al-z:rgba(44,196,174,.15);
   --tut:#8D95F2; --tut-z:rgba(141,149,242,.15);
   --ver:#5AB0F2; --ver-z:rgba(90,176,242,.15);
+  --bek:#E7AE4E; --bek-z:rgba(231,174,78,.15);
   --alev-sonuk:#464B54; --alev-yazi:#FF8B4D;
   --tehlike:#F0776E; --tehlike-z:rgba(240,119,110,.12);
   --golge:0 1px 2px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.22);
@@ -182,7 +184,7 @@ h1{font-size:26px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
 .yapilis li{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--yuzey2)}
 .yapilis .no{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff}
 body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
-.yapilis .al .no{background:var(--al)} .yapilis .tut .no{background:var(--tut)} .yapilis .ver .no{background:var(--ver)}
+.yapilis .al .no{background:var(--al)} .yapilis .tut .no{background:var(--tut)} .yapilis .ver .no{background:var(--ver)} .yapilis .bekle .no{background:var(--bek)}
 .yapilis p{font-size:15.5px;line-height:1.4;padding-top:3px}
 .yapilis p.not{font-size:13.5px;color:var(--yazi2);padding-top:3px}
 .bilgi-kutu{display:flex;gap:10px;margin-top:12px;padding:12px 14px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--cizgi);font-size:13.5px;color:var(--yazi2)}
@@ -243,6 +245,7 @@ body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
 .daire[data-adim="al"]{--renk:var(--al);--renk-z:var(--al-z)}
 .daire[data-adim="tut"]{--renk:var(--tut);--renk-z:var(--tut-z)}
 .daire[data-adim="ver"]{--renk:var(--ver);--renk-z:var(--ver-z)}
+.daire[data-adim="bekle"]{--renk:var(--bek);--renk-z:var(--bek-z)}
 .halka{position:absolute;top:0;left:0;width:100%;height:100%}
 .halka-iz{fill:none;stroke:var(--cizgi);stroke-width:5}
 .halka-yay{fill:none;stroke:var(--renk);stroke-width:5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke .3s}
@@ -278,6 +281,7 @@ body[data-tema="gece"] .yapilis .no{color:#0B0C0F}
 .c-adimlar li.simdi[data-tur="al"]{background:var(--al-z);box-shadow:inset 0 0 0 1.5px var(--al)}
 .c-adimlar li.simdi[data-tur="tut"]{background:var(--tut-z);box-shadow:inset 0 0 0 1.5px var(--tut)}
 .c-adimlar li.simdi[data-tur="ver"]{background:var(--ver-z);box-shadow:inset 0 0 0 1.5px var(--ver)}
+.c-adimlar li.simdi[data-tur="bekle"]{background:var(--bek-z);box-shadow:inset 0 0 0 1.5px var(--bek)}
 .c-adimlar li.bitti{opacity:.5}
 .c-ayar{width:100%;max-width:420px;margin-top:10px;border-radius:16px;background:var(--yuzey);box-shadow:inset 0 0 0 1px var(--cizgi);transition:opacity .25s}
 .ayar-satir{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px}
@@ -566,6 +570,7 @@ const ALEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="alev-dis"
 /* ════════════════ Egzersizler ════════════════
    Yeni bir egzersiz eklemek için bu listeye bir kayıt eklemek yeter.
    sure(a): adımın saniye cinsinden süresi; a = kullanıcının ayarladığı değerler.
+   tur: 'al' (daire büyür), 'tut' (dolu kalır), 'ver' (küçülür), 'bekle' (nefes almadan bekleme; boş kalır).
    serbest: true olan adımın süresi yoktur; sayaç ileri sayar, kişi adımı bitirince dokunur.
    gunluk: varsayılan günlük tur hedefi (egzersiz ekranından değiştirilebilir). */
 const EGZERSIZLER = [
@@ -642,19 +647,21 @@ const EGZERSIZLER = [
     uyari: 'Bu tekniği yaygınlaştıran Dr. Andrew Weil, ilk ay bir seferde 4 turu geçmemeyi öneriyor. Günlük hedef bu yüzden 4 tur; egzersiz ekranından değiştirebilirsin.',
   },
   {
-    id: '5-5-5',
-    ad: '5-5-5',
+    id: '5-5-5', // 1.0.6'ya kadar adı 5-5-5'ti; kimliği aynı kaldı ki turlar, alev ve hatırlatma silinmesin
+    ad: '4 Köşe',
     gunluk: 10,
-    ozet: () => '5 sn çek · 5 sn tut · 5 sn geri ver',
+    ozet: () => '5 sn al · 5 sn tut · 5 sn ver · 5 sn bekle',
     adimlar: [
-      { tur: 'al', ad: 'Çek', sure: () => 5 },
+      { tur: 'al', ad: 'Nefes al', sure: () => 5 },
       { tur: 'tut', ad: 'Tut', sure: () => 5 },
-      { tur: 'ver', ad: 'Geri ver', sure: () => 5 },
+      { tur: 'ver', ad: 'Ver', sure: () => 5 },
+      { tur: 'bekle', ad: 'Bekle', sure: () => 5 },
     ],
     yapilis: () => [
-      { tur: 'al', metin: '<b>5 saniye</b> çek.' },
-      { tur: 'tut', metin: '<b>5 saniye</b> tut.' },
-      { tur: 'ver', metin: '<b>5 saniye</b> geri ver.' },
+      { tur: 'al', metin: '<b>5 saniye</b> diyafram nefesi al.' },
+      { tur: 'tut', metin: '<b>5 saniye</b> nefesi tut.' },
+      { tur: 'ver', metin: '<b>5 saniye</b> nefesi ver.' },
+      { tur: 'bekle', metin: '<b>5 saniye</b> nefes almadan bekle.' },
     ],
   },
 ];
@@ -1127,6 +1134,7 @@ const UYARI = {
   al: { ses: [[523.25, 0], [659.25, 0.11]], titres: [0, 45] },
   tut: { ses: [[587.33, 0]], titres: [0, 45] },
   ver: { ses: [[659.25, 0], [523.25, 0.11]], titres: [0, 45] },
+  bekle: { ses: [[523.25, 0]], titres: [0, 45] },
   bitti: { ses: [[523.25, 0], [659.25, 0.1], [783.99, 0.2]], titres: [0, 70, 90, 70] },
 };
 function uyar(tur) {
@@ -1634,13 +1642,13 @@ function adimla() {
   let oran, olcek, sn;
   if (st.ms != null) {
     oran = Math.min(1, icinde / st.ms);
-    olcek = st.tur === 'al' ? 0.56 + 0.44 * yumusak(oran) : st.tur === 'ver' ? 1 - 0.44 * yumusak(oran) : 1;
+    olcek = st.tur === 'al' ? 0.56 + 0.44 * yumusak(oran) : st.tur === 'ver' ? 1 - 0.44 * yumusak(oran) : st.tur === 'bekle' ? 0.56 : 1;
     sn = String(Math.max(1, Math.ceil((st.ms - icinde) / 1000)));
   } else {
     oran = (icinde % 60000) / 60000; // halka dakikada bir tur döner
     // Süre belli olmadığı için daire yavaşça büyür ya da küçülür (uzun tıslamada çok küçülmez).
     olcek = st.tur === 'al' ? 0.56 + 0.44 * (1 - Math.exp(-icinde / 1800))
-          : st.tur === 'ver' ? 1 - 0.32 * (1 - Math.exp(-icinde / 10000)) : 1;
+          : st.tur === 'ver' ? 1 - 0.32 * (1 - Math.exp(-icinde / 10000)) : st.tur === 'bekle' ? 0.56 : 1;
     sn = sureYaz(icinde);
   }
   topEl.style.transform = 'scale(' + olcek.toFixed(4) + ')';
@@ -2115,6 +2123,10 @@ async function hesapSil() {
 /* ════════════════ Yenilikler ════════════════
    Güncellemeden sonra bir kez gösterilir (yeni kurulumda gösterilmez); Ayarlar → Hakkında → Yenilikler ile yeniden açılır. */
 const YENILIKLER = [
+  { v: '1.0.7', items: [
+    '5-5-5 egzersizinin adı artık <b>4 Köşe</b>. Yapılışı düzeltildi: 5 saniye diyafram nefesi al, 5 saniye nefesi tut, 5 saniye nefesi ver, 5 saniye nefes almadan bekle.',
+    'Eski turların, alevin ve bildirim saatin olduğu gibi duruyor.',
+  ] },
   { v: '1.0.6', items: [
     '<b>Hesabım:</b> Ayarlar\'ın en üstünden SRA Atölye hesabınla giriş yapabilir ya da üye olabilirsin. Bilgi Odası ve Hareket ile aynı hesap. Üyelik isteğe bağlı; Nefes hesapsız da tam çalışır.',
     'Hesabım\'ın en altında değişmeyen <b>Üye No</b>\'n yazar; dokununca kopyalanır.',

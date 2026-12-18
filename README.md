@@ -4,7 +4,8 @@ Ses teknikleri için egzersiz uygulaması. SRA Atölye.
 
 - **Egzersizler** sekmesi: üstte *Egzersizlerim*, altta *Tüm Egzersizler*. Bir egzersizin yanındaki **Ekle**'ye basınca
   Egzersizlerim'e geçer ve **Ekli** yazar. Kutuya dokununca yapılışı anlatan pencere açılır; **Başla** için egzersizin eklenmiş olması gerekir.
-- Egzersizler: Nefes Uzatma ve Ses Gürlüğü, Diyafram Nefesi, Patlak Lastik, 4-7-8, 5-5-5.
+- Egzersizler: Nefes Uzatma ve Ses Gürlüğü, Diyafram Nefesi, Patlak Lastik, 4-7-8, 4 Köşe (1.0.6'ya kadar adı 5-5-5'ti;
+  5 sn diyafram nefesi al, 5 sn tut, 5 sn ver, 5 sn nefes almadan bekle).
 - Egzersiz ekranında daireye ya da **Başla**'ya basınca adımlar sırayla çalışır; süre dolan adım kendiliğinden bir sonrakine geçer.
   Süresi olmayan (serbest) adımlarda sayaç ileri sayar; adım bitince daireye ya da **Sonraki adım**/**Bitti**'ye dokunulur.
   Patlak Lastik'te tıslama, Diyafram Nefesi'nde verme süresi kaydedilir; en uzunu rekor olur.
@@ -61,7 +62,8 @@ Yeni sürüm eskisinin üstüne kurulur; kayıtların silinmez.
 
 Uygulamanın kendisi tek bir sayfadır: `app/src/main/assets/index.html`. Egzersizler bu dosyadaki
 `EGZERSIZLER` listesinde durur. Yeni bir egzersiz için listeye bir kayıt eklemek yeter: adı, günde kaç tur yapılacağı,
-adımları (nefes al / tut / ver ve süreleri; süresiz adım için `serbest: true`) ve yapılış yazısı.
+adımları (nefes al / tut / ver / nefes almadan bekle: `al`, `tut`, `ver`, `bekle` ve süreleri; süresiz adım için `serbest: true`)
+ve yapılış yazısı. Bir egzersizin adı değişse de kimliği (`id`) değiştirilmez; turlar, alev ve hatırlatma ona bağlıdır.
 
 ## Derleme
 
@@ -73,6 +75,8 @@ Sayfa denemesi: `python3 test/ekran_test.py /tmp/nefes-ekran` (Playwright ile te
 
 ## Yenilikler
 
+- **1.0.7** — 5-5-5'in adı **4 Köşe** oldu ve yapılışı düzeltildi: 5 sn diyafram nefesi al, 5 sn tut, 5 sn ver,
+  5 sn nefes almadan bekle (yeni adım türü `bekle`: daire boş kalır, rengi ayrı). Eski turlar ve alev yerinde.
 - **1.0.6** — Hesabım: isteğe bağlı SRA Atölye hesabı (Bilgi Odası ve Hareket ile ortak), Üye No, yöneticinin üye listesi için üye
   kaydı, uygulamanın içinden hesap silme; uygulama içinde Yenilikler; gizlilik politikası ve hesap silme sayfası.
 - **1.0.5** — Merdiven sekmesi.
